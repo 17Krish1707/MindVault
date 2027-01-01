@@ -165,3 +165,34 @@
 .mv-scroll::-webkit-scrollbar-thumb:hover {
   background: #a1a1aa;
 }
+
+/* Deterministic responsive grid for Research Studio:
+ * mobile/tablet: 1 column
+ * laptop (1024-1399px): 2 columns (Threads + spacious Workspace) with Source Explorer below
+ * wide desktop (1400px+): 3 columns side by side
+ */
+.mv-studio-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .mv-studio-grid {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  .mv-studio-explorer {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1400px) {
+  .mv-studio-grid {
+    grid-template-columns: 240px minmax(0, 1fr) 270px;
+  }
+
+  .mv-studio-explorer {
+    grid-column: auto;
+  }
+}

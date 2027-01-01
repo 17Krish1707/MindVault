@@ -231,8 +231,8 @@ export function ResearchStudioView({
         </div>
       )}
 
-      {/* 3-pane Research Studio layout */}
-      <div className="grid gap-5 xl:grid-cols-[260px_minmax(0,1fr)_280px]">
+      {/* 3-pane Research Studio layout: 2-pane on laptop (1280px), 3-pane on wide desktop (1400px+) */}
+      <div className="mv-studio-grid">
         {/* Left rail: threads */}
         <aside className="mv-card flex max-h-[680px] flex-col p-3.5">
           <div className="flex items-center justify-between border-b border-[#ecece7] px-1.5 pb-2.5">
@@ -316,6 +316,7 @@ export function ResearchStudioView({
                 </label>
                 <input
                   id="thread-title"
+                  name="title"
                   type="text"
                   required
                   value={newTitle}
@@ -371,7 +372,7 @@ export function ResearchStudioView({
                 )}
               </div>
 
-              <div className="mt-auto flex items-center gap-2.5 border-t border-[#ecece7] pt-4">
+              <div className="flex items-center gap-2.5 border-t border-[#ecece7] pt-4">
                 <button
                   type="submit"
                   disabled={creating || documents.length === 0}
@@ -397,7 +398,7 @@ export function ResearchStudioView({
               <EmptyState
                 icon={Sparkles}
                 title="Select or create a research thread"
-                description="Choose an existing conversation on the left, or start a new thread over one or more indexed PDFs."
+                description="Choose an existing conversation in Threads, or start a new thread over one or more indexed PDFs."
                 action={
                   <button
                     type="button"
@@ -518,6 +519,8 @@ export function ResearchStudioView({
               >
                 <div className="flex items-end gap-2">
                   <input
+                    id="research-question"
+                    name="question"
                     type="text"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
@@ -540,8 +543,8 @@ export function ResearchStudioView({
           )}
         </section>
 
-        {/* Right rail: Source Explorer */}
-        <aside className="mv-card flex max-h-[680px] flex-col p-4">
+        {/* Right rail: Source Explorer (spans full width below on 1024-1399px, side rail on 1400px+) */}
+        <aside className="mv-card mv-studio-explorer flex max-h-[680px] flex-col p-4">
           <div className="flex items-center gap-2 border-b border-[#ecece7] pb-3">
             <BookOpen className="h-4 w-4 text-[#3730a3]" strokeWidth={1.85} />
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-600">

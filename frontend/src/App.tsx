@@ -40,24 +40,30 @@ function App() {
     };
   }, []);
 
+  const navigateTo = (section: NavSection) => {
+    setActiveSection(section);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
   const handleLogout = async () => {
     await logoutUser();
     setUser(null);
     setActiveSection('dashboard');
     setPendingConversationId(null);
     setPendingDocIds([]);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const handleOpenConversation = (conversationId: string) => {
     setPendingConversationId(conversationId);
     setPendingDocIds([]);
-    setActiveSection('research');
+    navigateTo('research');
   };
 
   const handleStartResearchWithDocs = (documentIds: string[]) => {
     setPendingConversationId(null);
     setPendingDocIds(documentIds);
-    setActiveSection('research');
+    navigateTo('research');
   };
 
   const consumeResearchDeepLink = () => {
@@ -81,17 +87,17 @@ function App() {
     <AppShell
       user={user}
       activeSection={activeSection}
-      onNavigate={setActiveSection}
+      onNavigate={navigateTo}
       onLogout={() => void handleLogout()}
     >
       {activeSection === 'dashboard' && (
         <DashboardView
           user={user}
-          onGoToDocuments={() => setActiveSection('documents')}
+          onGoToDocuments={() => navigateTo('documents')}
           onStartResearch={() => {
             setPendingConversationId(null);
             setPendingDocIds([]);
-            setActiveSection('research');
+            navigateTo('research');
           }}
           onOpenConversation={handleOpenConversation}
         />

@@ -99,7 +99,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
           </ul>
         </div>
 
-        <div className="max-w-xs">
+        <div className="w-fit">
           <BackendStatus />
         </div>
       </div>
@@ -164,6 +164,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               </label>
               <input
                 id="auth-email"
+                name="email"
                 type="email"
                 required
                 autoComplete="email"
@@ -183,6 +184,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               </label>
               <input
                 id="auth-password"
+                name="password"
                 type="password"
                 required
                 minLength={mode === 'register' ? 8 : 1}

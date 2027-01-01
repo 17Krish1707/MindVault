@@ -183,7 +183,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={onGoToDocuments}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#3730a3] transition hover:text-[#312e81]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#3730a3] transition hover:text-[#312e81]"
             >
               View library
               <ArrowRight className="h-3.5 w-3.5" />
@@ -261,7 +261,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={onStartResearch}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#3730a3] transition hover:text-[#312e81]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-[#3730a3] transition hover:text-[#312e81]"
             >
               Open studio
               <ArrowRight className="h-3.5 w-3.5" />
