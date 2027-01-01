@@ -27,6 +27,7 @@ def _build_citations(chunks: list[RetrievedChunk]) -> list[dict[str, object]]:
             "original_filename": chunk.original_filename,
             "page_number": chunk.page_number,
             "chunk_id": str(chunk.chunk_id),
+            "excerpt": chunk.content,
         }
         for chunk in chunks
     ]

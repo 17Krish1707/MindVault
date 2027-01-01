@@ -235,3 +235,56 @@ def test_delete_document_removes_record_chunks_and_file(
     assert not stored_path.exists()
     assert db_session.execute(select(Document)).scalar_one_or_none() is None
     assert db_session.execute(select(DocumentChunk)).all() == []
+
+
+def test_document_file_preview_auth_ownership_and_missing_cases(
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
+    alice_headers = _auth_headers(api_client, "pdf_alice@example.com")
+    bob_headers = _auth_headers(api_client, "pdf_bob@example.com")
+    pdf_bytes = _make_pdf_bytes(["Secure inline PDF content"])
+
+    upload_resp = api_client.post(
+        "/api/documents/upload",
+        headers=alice_headers,
+        files={"file": ("secure.pdf", pdf_bytes, "application/pdf")},
+    )
+    doc_id = upload_resp.json()["id"]
+
+    # Unauthorized request rejected.
+    assert api_client.get(f"/api/documents/{doc_id}/file").status_code == 401
+
+    # Owner receives inline PDF bytes without leaking filesystem paths.
+    ok_resp = api_client.get(f"/api/documents/{doc_id}/file", headers=alice_headers)
+    assert ok_resp.status_code == 200
+    assert ok_resp.headers["content-type"].startswith("application/pdf")
+    assert "inline" in ok_resp.headers.get("content-disposition", "").lower()
+    assert ok_resp.content == pdf_bytes
+    assert str(settings.upload_dir) not in str(ok_resp.headers)
+
+    # Another user cannot preview Alice's PDF.
+    assert (
+        api_client.get(f"/api/documents/{doc_id}/file", headers=bob_headers).status_code
+        == 404
+    )
+
+    # Missing document returns 404.
+    missing_id = "00000000-0000-0000-0000-000000000000"
+    assert (
+        api_client.get(
+            f"/api/documents/{missing_id}/file", headers=alice_headers
+        ).status_code
+        == 404
+    )
+
+    # Missing file on disk handled safely with 404.
+    doc = db_session.execute(select(Document)).scalar_one()
+    (settings.upload_dir / doc.storage_key).unlink()
+    missing_file_resp = api_client.get(
+        f"/api/documents/{doc_id}/file", headers=alice_headers
+    )
+    assert missing_file_resp.status_code == 404
+    assert str(settings.upload_dir) not in missing_file_resp.text

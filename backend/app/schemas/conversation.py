@@ -16,6 +16,7 @@ class CitationResponse(BaseModel):
     original_filename: str
     page_number: int
     chunk_id: uuid.UUID
+    excerpt: str | None = None
 
 
 class CreateConversationRequest(BaseModel):

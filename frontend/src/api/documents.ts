@@ -51,3 +51,20 @@ export async function deleteDocument(documentId: string): Promise<void> {
     );
   }
 }
+
+export async function fetchDocumentFileBlob(
+  documentId: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const response = await apiFetch(`/api/documents/${documentId}/file`, {
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      await extractErrorMessage(response, 'Failed to load PDF document.'),
+    );
+  }
+
+  return response.blob();
+}

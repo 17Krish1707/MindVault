@@ -167,9 +167,9 @@
 }
 
 /* Deterministic responsive grid for Research Studio:
- * mobile/tablet: 1 column
- * laptop (1024-1399px): 2 columns (Threads + spacious Workspace) with Source Explorer below
- * wide desktop (1400px+): 3 columns side by side
+ * mobile/tablet (< 1024px): 1 column (Source Explorer via slide-over drawer)
+ * laptop (1024-1399px): 2 columns (Threads + spacious Workspace; Source Explorer via drawer)
+ * wide desktop (1400px+): 3 columns side by side with inline PDF Source Explorer
  */
 .mv-studio-grid {
   display: grid;
@@ -177,22 +177,47 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.mv-studio-explorer {
+  display: none;
+}
+
+.mv-studio-drawer-only {
+  display: inline-flex;
+}
+
 @media (min-width: 1024px) {
   .mv-studio-grid {
     grid-template-columns: 240px minmax(0, 1fr);
-  }
-
-  .mv-studio-explorer {
-    grid-column: 1 / -1;
   }
 }
 
 @media (min-width: 1400px) {
   .mv-studio-grid {
-    grid-template-columns: 240px minmax(0, 1fr) 270px;
+    grid-template-columns: 220px minmax(0, 1fr) 440px;
   }
 
   .mv-studio-explorer {
-    grid-column: auto;
+    display: flex;
   }
+
+  .mv-studio-drawer-only {
+    display: none;
+  }
+}
+
+/* Citation text-layer highlighting inside react-pdf */
+.mv-citation-highlight {
+  background-color: rgba(254, 240, 138, 0.72) !important;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(202, 138, 4, 0.35);
+}
+
+.mv-pdf-page .react-pdf__Page__canvas {
+  margin: 0 auto;
+  border-radius: 0.375rem;
+  box-shadow: 0 1px 4px rgba(24, 24, 27, 0.12);
+}
+
+.mv-pdf-page .react-pdf__Page__textContent {
+  user-select: text;
 }

@@ -6,6 +6,7 @@ export interface CitationItem {
   original_filename: string;
   page_number: number;
   chunk_id: string;
+  excerpt?: string | null;
 }
 
 export interface ChatMessage {

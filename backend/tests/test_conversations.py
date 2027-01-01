@@ -137,6 +137,7 @@ def test_ask_question_persists_messages_and_citations(
         "original_filename": "guide.pdf",
         "page_number": 2,
         "chunk_id": str(retrieved_chunk.chunk_id),
+        "excerpt": "MindVault uses pgvector.",
     }
 
     detail_resp = api_client.get(f"/api/conversations/{conv_id}", headers=headers)
