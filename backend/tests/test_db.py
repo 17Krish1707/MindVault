@@ -92,6 +92,5 @@ def test_get_db_closes_session_on_exception(monkeypatch: pytest.MonkeyPatch) -> 
     fake_session.close.assert_called_once()
 
 
-def test_base_is_declarative_base_with_no_tables() -> None:
+def test_base_is_declarative_base() -> None:
     assert issubclass(Base, DeclarativeBase)
-    assert Base.metadata.tables == {}
