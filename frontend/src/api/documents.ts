@@ -52,6 +52,20 @@ export async function deleteDocument(documentId: string): Promise<void> {
   }
 }
 
+export async function retryDocument(documentId: string): Promise<DocumentItem> {
+  const response = await apiFetch(`/api/documents/${documentId}/retry`, {
+    method: 'POST',
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      await extractErrorMessage(response, 'Failed to retry document processing.'),
+    );
+  }
+
+  return (await response.json()) as DocumentItem;
+}
+
 export async function fetchDocumentFileBlob(
   documentId: string,
   signal?: AbortSignal,

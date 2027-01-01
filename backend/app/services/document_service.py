@@ -1,4 +1,4 @@
-"""Document upload, indexing, retrieval, ownership enforcement, and deletion logic."""
+"""Document upload, async ingestion, retrieval, ownership, and deletion logic."""
 
 import uuid
 from pathlib import Path
@@ -12,6 +12,7 @@ from app.services.chunking_service import chunk_pages
 from app.services.embedding_service import EmbeddingError, embed_texts
 from app.services.pdf_service import ExtractedPage, PDFExtractionError, extract_pages_from_bytes
 from app.services.storage_service import (
+    InvalidStorageKeyError,
     delete_file,
     generate_storage_key,
     resolve_storage_path,
@@ -24,6 +25,10 @@ ALLOWED_PDF_MIME_TYPES = {
     "application/x-pdf",
 }
 
+QUEUE_UNAVAILABLE_MESSAGE = (
+    "Background processing is temporarily unavailable. Please retry."
+)
+
 
 class DocumentValidationError(Exception):
     """Raised when an uploaded file fails validation rules."""
@@ -35,6 +40,14 @@ class DocumentTooLargeError(Exception):
 
 class DocumentNotFoundError(Exception):
     """Raised when a document does not exist or is not owned by the caller."""
+
+
+class PermanentIngestionError(Exception):
+    """Non-retryable ingestion error (corrupted PDF, missing file, etc.)."""
+
+
+class TransientIngestionError(Exception):
+    """Retryable ingestion error (embedding failure, temporary runtime issue)."""
 
 
 def _sanitize_filename(filename: str | None) -> str:
@@ -93,14 +106,36 @@ def _build_indexed_chunks(pages: list[ExtractedPage]) -> list[DocumentChunk]:
     ]
 
 
+def enqueue_document_ingestion(
+    db: Session,
+    document: Document,
+    *,
+    force: bool = False,
+) -> bool:
+    """Dispatch the Celery ingestion job; mark failed safely if broker is down."""
+    from app.workers.tasks import ingest_document_task
+
+    try:
+        ingest_document_task.delay(str(document.id), force=force)
+        return True
+    except Exception:
+        document.status = DocumentStatus.FAILED
+        document.error_message = QUEUE_UNAVAILABLE_MESSAGE
+        db.commit()
+        db.refresh(document)
+        return False
+
+
 def create_uploaded_document(
     db: Session,
     user_id: uuid.UUID,
     filename: str | None,
     content_type: str | None,
     data: bytes,
+    *,
+    enqueue: bool = True,
 ) -> Document:
-    """Validate, persist to storage, extract/chunk/embed text, and save DB rows."""
+    """Validate PDF, store file, create PENDING record, and enqueue worker job."""
     clean_name = validate_pdf_upload(filename, content_type, data)
     storage_key = generate_storage_key(".pdf")
 
@@ -112,19 +147,9 @@ def create_uploaded_document(
         storage_key=storage_key,
         mime_type="application/pdf",
         file_size=len(data),
-        status=DocumentStatus.PROCESSING,
+        status=DocumentStatus.PENDING,
+        error_message=None,
     )
-
-    try:
-        pages = extract_pages_from_bytes(data)
-        chunks = _build_indexed_chunks(pages)
-    except (PDFExtractionError, EmbeddingError) as exc:
-        document.status = DocumentStatus.FAILED
-        document.error_message = str(exc)
-    else:
-        document.chunks.extend(chunks)
-        document.status = DocumentStatus.COMPLETED
-        document.error_message = None
 
     db.add(document)
     try:
@@ -135,6 +160,95 @@ def create_uploaded_document(
         raise
 
     db.refresh(document)
+    if enqueue:
+        enqueue_document_ingestion(db, document, force=False)
+    return document
+
+
+def process_document_ingestion(
+    db: Session,
+    document_id: uuid.UUID,
+    *,
+    force: bool = False,
+) -> dict[str, str]:
+    """Idempotently extract, chunk, embed, and persist chunks for a document.
+
+    Raises:
+        PermanentIngestionError: for corrupted PDFs or missing files.
+        TransientIngestionError: for retryable embedding failures.
+    """
+    document = db.get(Document, document_id)
+    if document is None:
+        return {"status": "skipped", "reason": "document_not_found"}
+
+    if document.status == DocumentStatus.COMPLETED and not force:
+        return {"status": "skipped", "reason": "already_completed"}
+
+    document.status = DocumentStatus.PROCESSING
+    document.error_message = None
+    db.commit()
+
+    try:
+        file_path = resolve_storage_path(document.storage_key)
+    except InvalidStorageKeyError as exc:
+        raise PermanentIngestionError("Stored PDF reference is invalid") from exc
+
+    if not file_path.is_file():
+        raise PermanentIngestionError("Stored PDF file is missing")
+
+    try:
+        data = file_path.read_bytes()
+    except OSError as exc:
+        raise PermanentIngestionError("Could not read stored PDF file") from exc
+
+    try:
+        pages = extract_pages_from_bytes(data)
+    except PDFExtractionError as exc:
+        raise PermanentIngestionError(str(exc)) from exc
+
+    try:
+        new_chunks = _build_indexed_chunks(pages)
+    except EmbeddingError as exc:
+        raise TransientIngestionError(
+            "Embedding generation failed temporarily. Please retry."
+        ) from exc
+
+    # Atomically replace previous chunks so retries/duplicates never duplicate rows.
+    document.chunks.clear()
+    db.flush()
+    document.chunks.extend(new_chunks)
+    document.status = DocumentStatus.COMPLETED
+    document.error_message = None
+    db.commit()
+    return {"status": "completed", "chunks": str(len(new_chunks))}
+
+
+def mark_document_failed(
+    db: Session,
+    document_id: uuid.UUID,
+    message: str,
+) -> None:
+    """Safely mark a document as FAILED with a user-facing message."""
+    document = db.get(Document, document_id)
+    if document is None:
+        return
+    document.status = DocumentStatus.FAILED
+    document.error_message = message[:500]
+    db.commit()
+
+
+def retry_user_document(
+    db: Session,
+    user_id: uuid.UUID,
+    document_id: uuid.UUID,
+) -> Document:
+    """Queue a fresh ingestion run for an owned document."""
+    document = get_user_document(db, user_id, document_id)
+    document.status = DocumentStatus.PENDING
+    document.error_message = None
+    db.commit()
+    db.refresh(document)
+    enqueue_document_ingestion(db, document, force=True)
     return document
 
 
@@ -143,37 +257,8 @@ def reindex_user_document(
     user_id: uuid.UUID,
     document_id: uuid.UUID,
 ) -> Document:
-    """Safely re-extract, re-chunk, and re-embed an existing owned document."""
-    document = get_user_document(db, user_id, document_id)
-    file_path = resolve_storage_path(document.storage_key)
-
-    if not file_path.exists():
-        document.status = DocumentStatus.FAILED
-        document.error_message = "Stored PDF file is missing"
-        db.commit()
-        db.refresh(document)
-        return document
-
-    data = file_path.read_bytes()
-    try:
-        pages = extract_pages_from_bytes(data)
-        new_chunks = _build_indexed_chunks(pages)
-    except (PDFExtractionError, EmbeddingError) as exc:
-        document.status = DocumentStatus.FAILED
-        document.error_message = str(exc)
-        db.commit()
-        db.refresh(document)
-        return document
-
-    # Replace existing chunks atomically to avoid duplicates on retry.
-    document.chunks.clear()
-    db.flush()
-    document.chunks.extend(new_chunks)
-    document.status = DocumentStatus.COMPLETED
-    document.error_message = None
-    db.commit()
-    db.refresh(document)
-    return document
+    """Queue safe re-chunking and re-embedding for an existing owned document."""
+    return retry_user_document(db, user_id, document_id)
 
 
 def list_user_documents(db: Session, user_id: uuid.UUID) -> list[Document]:

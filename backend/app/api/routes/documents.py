@@ -21,6 +21,7 @@ from app.services.document_service import (
     get_user_document,
     list_user_documents,
     reindex_user_document,
+    retry_user_document,
 )
 from app.services.storage_service import InvalidStorageKeyError, resolve_storage_path
 
@@ -30,14 +31,14 @@ router = APIRouter(prefix="/api/documents", tags=["Documents"])
 @router.post(
     "/upload",
     response_model=DocumentResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=status.HTTP_202_ACCEPTED,
 )
 async def upload_document(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Document:
-    """Upload a PDF document for the authenticated user."""
+    """Validate and store a PDF, then enqueue background ingestion."""
     max_bytes = settings.max_upload_size_bytes
     data = await file.read(max_bytes + 1)
     if len(data) > max_bytes:
@@ -144,13 +145,37 @@ def delete_document(
         ) from exc
 
 
-@router.post("/{document_id}/reindex", response_model=DocumentResponse)
+@router.post(
+    "/{document_id}/retry",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def retry_document(
+    document_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Document:
+    """Safely re-queue background processing for a failed or pending document."""
+    try:
+        return retry_user_document(db, current_user.id, document_id)
+    except DocumentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/{document_id}/reindex",
+    response_model=DocumentResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
 def reindex_document(
     document_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Document:
-    """Re-chunk and re-embed an existing owned document safely."""
+    """Re-queue chunking and embedding for an existing owned document."""
     try:
         return reindex_user_document(db, current_user.id, document_id)
     except DocumentNotFoundError as exc:

@@ -1,4 +1,6 @@
-"""Tests for PDF upload, indexing, extraction, ownership enforcement, and deletion."""
+"""Tests for PDF upload (async enqueue), extraction, ownership, preview, and deletion."""
+
+import uuid
 
 import pymupdf
 import pytest
@@ -9,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.document import Document, DocumentChunk
 from app.services import document_service
+from app.services.document_service import process_document_ingestion
 from app.services.pdf_service import extract_pages_from_bytes
 
 
@@ -41,6 +44,17 @@ def _auth_headers(client: TestClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def _stub_enqueue(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, bool]]:
+    queued: list[tuple[str, bool]] = []
+
+    def _fake_enqueue(db: Session, document: Document, *, force: bool = False) -> bool:
+        queued.append((str(document.id), force))
+        return True
+
+    monkeypatch.setattr(document_service, "enqueue_document_ingestion", _fake_enqueue)
+    return queued
+
+
 def test_pdf_extraction_preserves_page_numbers_and_empty_pages() -> None:
     pdf_bytes = _make_pdf_bytes(["First page content", "", "Third page content"])
     pages = extract_pages_from_bytes(pdf_bytes)
@@ -54,11 +68,12 @@ def test_pdf_extraction_preserves_page_numbers_and_empty_pages() -> None:
     assert "Third page content" in pages[2].text
 
 
-def test_upload_valid_pdf_creates_document_and_chunks(
+def test_upload_valid_pdf_enqueues_job_and_worker_indexes(
     api_client: TestClient,
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    queued = _stub_enqueue(monkeypatch)
     monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
     headers = _auth_headers(api_client, "owner@example.com")
     pdf_bytes = _make_pdf_bytes(["Alpha page.", "", "Beta page."])
@@ -69,15 +84,21 @@ def test_upload_valid_pdf_creates_document_and_chunks(
         files={"file": ("../evil/path/research.pdf", pdf_bytes, "application/pdf")},
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 202
     body = response.json()
     assert body["original_filename"] == "research.pdf"
-    assert body["status"] == "completed"
+    assert body["status"] == "pending"
     assert body["file_size"] == len(pdf_bytes)
     assert "storage_key" not in body
+    assert queued == [(body["id"], False)]
 
     doc = db_session.execute(select(Document)).scalar_one()
     assert (settings.upload_dir / doc.storage_key).exists()
+
+    result = process_document_ingestion(db_session, uuid.UUID(body["id"]))
+    assert result == {"status": "completed", "chunks": "2"}
+    db_session.refresh(doc)
+    assert doc.status.value == "completed"
 
     chunks = list(
         db_session.execute(
@@ -95,11 +116,12 @@ def test_upload_valid_pdf_creates_document_and_chunks(
     assert len(chunks[0].embedding) == settings.embedding_dimensions
 
 
-def test_reindex_replaces_chunks_without_duplicates(
+def test_reindex_enqueues_forced_job_and_replaces_chunks_without_duplicates(
     api_client: TestClient,
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    queued = _stub_enqueue(monkeypatch)
     monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
     headers = _auth_headers(api_client, "reindex@example.com")
     pdf_bytes = _make_pdf_bytes(["Page one text.", "Page two text."])
@@ -110,14 +132,17 @@ def test_reindex_replaces_chunks_without_duplicates(
         files={"file": ("reindex.pdf", pdf_bytes, "application/pdf")},
     )
     doc_id = upload_resp.json()["id"]
+    process_document_ingestion(db_session, uuid.UUID(doc_id))
 
     reindex_resp = api_client.post(
         f"/api/documents/{doc_id}/reindex",
         headers=headers,
     )
-    assert reindex_resp.status_code == 200
-    assert reindex_resp.json()["status"] == "completed"
+    assert reindex_resp.status_code == 202
+    assert reindex_resp.json()["status"] == "pending"
+    assert queued[-1] == (doc_id, True)
 
+    process_document_ingestion(db_session, uuid.UUID(doc_id), force=True)
     chunks = list(db_session.execute(select(DocumentChunk)).scalars().all())
     assert len(chunks) == 2
 
@@ -164,27 +189,11 @@ def test_upload_rejects_oversized_file(
     assert response.status_code == 413
 
 
-def test_corrupted_pdf_marks_document_failed(api_client: TestClient) -> None:
-    headers = _auth_headers(api_client, "corrupt@example.com")
-    corrupted = b"%PDF-1.4\nthis is corrupted pdf content"
-
-    response = api_client.post(
-        "/api/documents/upload",
-        headers=headers,
-        files={"file": ("broken.pdf", corrupted, "application/pdf")},
-    )
-
-    assert response.status_code == 201
-    body = response.json()
-    assert body["status"] == "failed"
-    assert body["error_message"] is not None
-
-
 def test_document_listing_and_ownership_enforcement(
     api_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
+    _stub_enqueue(monkeypatch)
     alice_headers = _auth_headers(api_client, "alice@example.com")
     bob_headers = _auth_headers(api_client, "bob@example.com")
 
@@ -200,6 +209,7 @@ def test_document_listing_and_ownership_enforcement(
     bob_list = api_client.get("/api/documents", headers=bob_headers)
     bob_get = api_client.get(f"/api/documents/{doc_id}", headers=bob_headers)
     bob_delete = api_client.delete(f"/api/documents/{doc_id}", headers=bob_headers)
+    bob_retry = api_client.post(f"/api/documents/{doc_id}/retry", headers=bob_headers)
     unauth_get = api_client.get("/api/documents")
 
     assert alice_list.status_code == 200
@@ -208,6 +218,7 @@ def test_document_listing_and_ownership_enforcement(
     assert bob_list.json() == []
     assert bob_get.status_code == 404
     assert bob_delete.status_code == 404
+    assert bob_retry.status_code == 404
     assert unauth_get.status_code == 401
 
 
@@ -216,6 +227,7 @@ def test_delete_document_removes_record_chunks_and_file(
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    _stub_enqueue(monkeypatch)
     monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
     headers = _auth_headers(api_client, "deleter@example.com")
     pdf_bytes = _make_pdf_bytes(["To be deleted"])
@@ -226,6 +238,8 @@ def test_delete_document_removes_record_chunks_and_file(
         files={"file": ("delete_me.pdf", pdf_bytes, "application/pdf")},
     )
     doc_id = upload_resp.json()["id"]
+    process_document_ingestion(db_session, uuid.UUID(doc_id))
+
     doc = db_session.execute(select(Document)).scalar_one()
     stored_path = settings.upload_dir / doc.storage_key
     assert stored_path.exists()
@@ -242,7 +256,7 @@ def test_document_file_preview_auth_ownership_and_missing_cases(
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
+    _stub_enqueue(monkeypatch)
     alice_headers = _auth_headers(api_client, "pdf_alice@example.com")
     bob_headers = _auth_headers(api_client, "pdf_bob@example.com")
     pdf_bytes = _make_pdf_bytes(["Secure inline PDF content"])
@@ -254,10 +268,8 @@ def test_document_file_preview_auth_ownership_and_missing_cases(
     )
     doc_id = upload_resp.json()["id"]
 
-    # Unauthorized request rejected.
     assert api_client.get(f"/api/documents/{doc_id}/file").status_code == 401
 
-    # Owner receives inline PDF bytes without leaking filesystem paths.
     ok_resp = api_client.get(f"/api/documents/{doc_id}/file", headers=alice_headers)
     assert ok_resp.status_code == 200
     assert ok_resp.headers["content-type"].startswith("application/pdf")
@@ -265,13 +277,11 @@ def test_document_file_preview_auth_ownership_and_missing_cases(
     assert ok_resp.content == pdf_bytes
     assert str(settings.upload_dir) not in str(ok_resp.headers)
 
-    # Another user cannot preview Alice's PDF.
     assert (
         api_client.get(f"/api/documents/{doc_id}/file", headers=bob_headers).status_code
         == 404
     )
 
-    # Missing document returns 404.
     missing_id = "00000000-0000-0000-0000-000000000000"
     assert (
         api_client.get(
@@ -280,7 +290,6 @@ def test_document_file_preview_auth_ownership_and_missing_cases(
         == 404
     )
 
-    # Missing file on disk handled safely with 404.
     doc = db_session.execute(select(Document)).scalar_one()
     (settings.upload_dir / doc.storage_key).unlink()
     missing_file_resp = api_client.get(

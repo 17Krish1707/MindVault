@@ -13,6 +13,7 @@ import {
   List,
   Loader2,
   MessageSquare,
+  RotateCw,
   Search,
   Trash2,
   Upload,
@@ -20,6 +21,7 @@ import {
 import {
   deleteDocument,
   listDocuments,
+  retryDocument,
   uploadDocument,
   type DocumentItem,
   type DocumentStatus,
@@ -49,6 +51,7 @@ export function DocumentLibraryView({
   const [loading, setLoading] = useState(true);
   const [uploadingName, setUploadingName] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [query, setQuery] = useState('');
@@ -80,6 +83,51 @@ export function DocumentLibraryView({
       active = false;
     };
   }, []);
+
+  const hasActiveProcessing = documents.some(
+    (doc) => doc.status === 'pending' || doc.status === 'processing',
+  );
+  const processingCount = documents.filter(
+    (doc) => doc.status === 'pending' || doc.status === 'processing',
+  ).length;
+
+  // Poll gently only while documents are pending or processing in the background.
+  useEffect(() => {
+    if (!hasActiveProcessing) return;
+
+    let active = true;
+    const timer = window.setInterval(() => {
+      listDocuments()
+        .then((items) => {
+          if (active) setDocuments(items);
+        })
+        .catch(() => {
+          // Keep current state; next poll will retry quietly.
+        });
+    }, 3000);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [hasActiveProcessing]);
+
+  const handleRetry = async (doc: DocumentItem) => {
+    setError(null);
+    setRetryingId(doc.id);
+    try {
+      const updated = await retryDocument(doc.id);
+      setDocuments((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item)),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not retry processing.',
+      );
+    } finally {
+      setRetryingId(null);
+    }
+  };
 
   const filteredDocuments = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -200,12 +248,23 @@ export function DocumentLibraryView({
         </button>
       </header>
 
-      {/* Active upload feedback */}
+      {/* Active upload / background processing feedback */}
       {uploadingName && (
         <div className="flex items-center gap-3 rounded-lg border border-[#bdd4cb] bg-[#eaf2ef] px-4 py-3 text-sm text-[#1d4a3d]">
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
           <span className="truncate">
-            Uploading and processing <strong>{uploadingName}</strong>…
+            Uploading <strong>{uploadingName}</strong>…
+          </span>
+        </div>
+      )}
+
+      {!uploadingName && processingCount > 0 && (
+        <div className="flex items-center gap-3 rounded-lg border border-[#e8c2b0] bg-[#fdf0ea] px-4 py-2.5 text-sm text-[#9e4f2b]">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+          <span>
+            {processingCount}{' '}
+            {processingCount === 1 ? 'document is' : 'documents are'} processing
+            in the background. Status updates automatically.
           </span>
         </div>
       )}
@@ -418,16 +477,32 @@ export function DocumentLibraryView({
                   <span className="font-mono text-[11px] text-[#757067]">
                     {formatFileSize(doc.file_size)} · {formatDate(doc.created_at)}
                   </span>
-                  <button
-                    type="button"
-                    disabled={deletingId === doc.id}
-                    onClick={() => void handleDelete(doc)}
-                    aria-label={`Delete ${doc.original_filename}`}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#757067] transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>{deletingId === doc.id ? 'Deleting…' : 'Delete'}</span>
-                  </button>
+                  <div className="flex items-center gap-1">
+                    {doc.status === 'failed' && (
+                      <button
+                        type="button"
+                        disabled={retryingId === doc.id}
+                        onClick={() => void handleRetry(doc)}
+                        aria-label={`Retry processing ${doc.original_filename}`}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#1d4a3d] transition hover:bg-[#eaf2ef] disabled:opacity-40"
+                      >
+                        <RotateCw
+                          className={`h-3.5 w-3.5 ${retryingId === doc.id ? 'animate-spin' : ''}`}
+                        />
+                        <span>{retryingId === doc.id ? 'Queuing…' : 'Retry'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={deletingId === doc.id}
+                      onClick={() => void handleDelete(doc)}
+                      aria-label={`Delete ${doc.original_filename}`}
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#757067] transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>{deletingId === doc.id ? 'Deleting…' : 'Delete'}</span>
+                    </button>
+                  </div>
                 </div>
               </article>
             );
@@ -492,17 +567,34 @@ export function DocumentLibraryView({
                       {formatDate(doc.created_at)}
                     </td>
                     <td className="whitespace-nowrap py-3 pl-4 pr-4 text-right">
-                      <button
-                        type="button"
-                        disabled={deletingId === doc.id}
-                        onClick={() => void handleDelete(doc)}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#757067] transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>
-                          {deletingId === doc.id ? 'Deleting…' : 'Delete'}
-                        </span>
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        {doc.status === 'failed' && (
+                          <button
+                            type="button"
+                            disabled={retryingId === doc.id}
+                            onClick={() => void handleRetry(doc)}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#1d4a3d] transition hover:bg-[#eaf2ef] disabled:opacity-40"
+                          >
+                            <RotateCw
+                              className={`h-3.5 w-3.5 ${retryingId === doc.id ? 'animate-spin' : ''}`}
+                            />
+                            <span>
+                              {retryingId === doc.id ? 'Queuing…' : 'Retry'}
+                            </span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={deletingId === doc.id}
+                          onClick={() => void handleDelete(doc)}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#757067] transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>
+                            {deletingId === doc.id ? 'Deleting…' : 'Delete'}
+                          </span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

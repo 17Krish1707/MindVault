@@ -52,7 +52,7 @@ def _upload_doc(
         headers=headers,
         files={"file": (filename, _make_pdf_bytes(text), "application/pdf")},
     )
-    assert resp.status_code == 201
+    assert resp.status_code == 202
     return resp.json()
 
 
@@ -60,7 +60,11 @@ def test_conversation_creation_and_ownership_validation(
     api_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
+    monkeypatch.setattr(
+        document_service,
+        "enqueue_document_ingestion",
+        lambda db, doc, *, force=False: True,
+    )
     alice_headers = _register_and_login(api_client, "alice@example.com")
     bob_headers = _register_and_login(api_client, "bob@example.com")
 
@@ -93,7 +97,11 @@ def test_ask_question_persists_messages_and_citations(
     api_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
+    monkeypatch.setattr(
+        document_service,
+        "enqueue_document_ingestion",
+        lambda db, doc, *, force=False: True,
+    )
     headers = _register_and_login(api_client, "qa@example.com")
     doc = _upload_doc(api_client, headers, "guide.pdf", "MindVault uses pgvector.")
 
@@ -150,7 +158,11 @@ def test_ask_question_does_not_persist_partial_state_on_llm_failure(
     db_session: Session,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
+    monkeypatch.setattr(
+        document_service,
+        "enqueue_document_ingestion",
+        lambda db, doc, *, force=False: True,
+    )
     headers = _register_and_login(api_client, "atomic@example.com")
     doc = _upload_doc(api_client, headers, "atomic.pdf", "Some text.")
 

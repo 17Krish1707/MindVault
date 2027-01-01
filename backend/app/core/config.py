@@ -36,9 +36,13 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = Field(default=5432, ge=1, le=65535)
 
-    # Redis
+    # Redis & Celery
     redis_host: str = "localhost"
     redis_port: int = Field(default=6379, ge=1, le=65535)
+    celery_broker_url: str | None = None
+    celery_result_backend: str | None = None
+    celery_task_max_retries: int = Field(default=3, ge=0, le=10)
+    celery_retry_backoff_seconds: int = Field(default=5, ge=1, le=300)
 
     # Authentication
     jwt_secret_key: SecretStr = Field(min_length=32)
@@ -73,6 +77,16 @@ class Settings(BaseSettings):
     def max_upload_size_bytes(self) -> int:
         """Maximum allowed upload size in bytes."""
         return self.max_upload_size_mb * 1024 * 1024
+
+    @property
+    def resolved_celery_broker_url(self) -> str:
+        """Redis broker URL for Celery."""
+        return self.celery_broker_url or f"redis://{self.redis_host}:{self.redis_port}/0"
+
+    @property
+    def resolved_celery_result_backend(self) -> str:
+        """Redis result backend URL for Celery."""
+        return self.celery_result_backend or f"redis://{self.redis_host}:{self.redis_port}/1"
 
 
 @lru_cache
