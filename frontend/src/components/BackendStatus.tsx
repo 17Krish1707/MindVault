@@ -50,25 +50,25 @@ export function BackendStatus({
   const dotClass =
     state.status === 'connected'
       ? inverted
-        ? 'bg-[#6fbf9a]'
-        : 'bg-[#1e3f35]'
+        ? 'bg-emerald-400'
+        : 'bg-emerald-600'
       : state.status === 'error'
-        ? 'bg-[#c55a5a]'
-        : 'bg-[#a65e3a] animate-pulse';
+        ? 'bg-rose-500'
+        : 'bg-amber-500 animate-pulse';
 
   const label =
     state.status === 'connected'
       ? compact
-        ? 'System online'
-        : `${state.data.service} · online`
+        ? 'API connected'
+        : `${state.data.service} is online`
       : state.status === 'error'
-        ? 'System offline'
-        : 'Checking…';
+        ? 'API unreachable'
+        : 'Checking status…';
 
   return (
     <div
-      className={`inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.06em] uppercase ${
-        inverted ? 'text-[#f6f3ec]/70' : 'text-[#767066]'
+      className={`inline-flex items-center gap-2 text-[11px] font-medium ${
+        inverted ? 'text-white/75' : 'text-[#757067]'
       }`}
       title={
         state.status === 'error'
@@ -84,15 +84,15 @@ export function BackendStatus({
         type="button"
         onClick={handleRetry}
         disabled={state.status === 'loading'}
-        aria-label="Check API status"
+        aria-label="Refresh API status"
         className={`rounded p-0.5 transition disabled:opacity-40 ${
           inverted
-            ? 'text-[#f6f3ec]/50 hover:text-[#f6f3ec]'
-            : 'text-[#767066] hover:text-[#161513]'
+            ? 'text-white/60 hover:text-white'
+            : 'text-[#757067] hover:text-[#181715]'
         }`}
       >
         <RefreshCw
-          className={`h-2.5 w-2.5 ${state.status === 'loading' ? 'animate-spin' : ''}`}
+          className={`h-3 w-3 ${state.status === 'loading' ? 'animate-spin' : ''}`}
         />
       </button>
     </div>

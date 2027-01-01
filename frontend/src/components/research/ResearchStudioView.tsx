@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   ArrowUp,
-  BookMarked,
   BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
   Copy,
+  FileSearch,
   FileText,
   Highlighter,
+  Loader2,
+  MessageSquare,
   Plus,
+  Sparkles,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -23,19 +28,20 @@ import {
   type ConversationSummary,
 } from '../../api/conversations';
 import { listDocuments, type DocumentItem } from '../../api/documents';
-import { EmptyState } from '../ui/EmptyState';
 import { PdfSourceViewer, type HighlightStatus } from './PdfSourceViewer';
 
 interface ResearchStudioViewProps {
   initialConversationId?: string | null;
   initialSelectedDocIds?: string[];
   onConsumeInitialState?: () => void;
+  onGoToLibrary?: () => void;
 }
 
 export function ResearchStudioView({
   initialConversationId = null,
   initialSelectedDocIds = [],
   onConsumeInitialState,
+  onGoToLibrary,
 }: ResearchStudioViewProps) {
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -52,12 +58,12 @@ export function ResearchStudioView({
   const [question, setQuestion] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Evidence Desk state
+  // Sources panel state
   const [activeDocId, setActiveDocId] = useState<string | null>(null);
   const [activePage, setActivePage] = useState<number>(1);
   const [activeCitation, setActiveCitation] = useState<CitationItem | null>(null);
   const [highlightStatus, setHighlightStatus] = useState<HighlightStatus>('idle');
-  const [mobileSourceOpen, setMobileSourceOpen] = useState(false);
+  const [sourceDrawerOpen, setSourceDrawerOpen] = useState(false);
 
   const [loadingList, setLoadingList] = useState(true);
   const [loadingConversation, setLoadingConversation] = useState(false);
@@ -65,12 +71,12 @@ export function ResearchStudioView({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const openDocumentInExplorer = (docId: string, page = 1) => {
+  const openDocumentInSources = (docId: string, page = 1) => {
     setActiveDocId(docId);
     setActivePage(Math.max(1, page));
     setActiveCitation(null);
     setHighlightStatus('idle');
-    setMobileSourceOpen(true);
+    setSourceDrawerOpen(true);
   };
 
   const selectCitation = (citation: CitationItem) => {
@@ -78,16 +84,19 @@ export function ResearchStudioView({
     setActiveDocId(citation.document_id);
     setActivePage(Math.max(1, citation.page_number));
     setHighlightStatus('idle');
-    setMobileSourceOpen(true);
+    setSourceDrawerOpen(true);
   };
 
-  const handleCopyNote = async (id: string, content: string) => {
+  const handleCopyAnswer = async (id: string, content: string) => {
     try {
       await navigator.clipboard.writeText(content);
       setCopiedId(id);
-      window.setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1600);
+      window.setTimeout(
+        () => setCopiedId((cur) => (cur === id ? null : cur)),
+        1600,
+      );
     } catch {
-      // Ignore clipboard failures in restricted contexts.
+      // Ignore clipboard permission failures.
     }
   };
 
@@ -113,7 +122,7 @@ export function ResearchStudioView({
               setError(
                 err instanceof Error
                   ? err.message
-                  : 'Unable to open investigation.',
+                  : 'Unable to open conversation.',
               );
             }
           } finally {
@@ -130,7 +139,7 @@ export function ResearchStudioView({
         setError(
           err instanceof Error
             ? err.message
-            : 'Unable to load Research Desk data.',
+            : 'Unable to load your research workspace.',
         );
       })
       .finally(() => {
@@ -157,7 +166,7 @@ export function ResearchStudioView({
       setActivePage(1);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Unable to open investigation.',
+        err instanceof Error ? err.message : 'Unable to open conversation.',
       );
     } finally {
       setLoadingConversation(false);
@@ -175,7 +184,7 @@ export function ResearchStudioView({
   const handleCreateConversation = async (event: FormEvent) => {
     event.preventDefault();
     if (!newTitle.trim() || selectedDocIds.length === 0) {
-      setError('Enter an investigation title and select at least one indexed PDF.');
+      setError('Enter a session name and select at least one ready document.');
       return;
     }
 
@@ -194,7 +203,9 @@ export function ResearchStudioView({
       setShowCreateForm(false);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Could not create investigation.',
+        err instanceof Error
+          ? err.message
+          : 'Could not start research session.',
       );
     } finally {
       setCreating(false);
@@ -232,7 +243,7 @@ export function ResearchStudioView({
       setQuestion('');
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to generate research note.',
+        err instanceof Error ? err.message : 'Could not generate an answer.',
       );
     } finally {
       setSending(false);
@@ -291,27 +302,27 @@ export function ResearchStudioView({
     selectCitation(conversationCitations[nextIdx]);
   };
 
-  const explorerContent = (
-    <div className="flex h-full min-h-0 flex-col bg-[#fffdf8]">
-      {/* Evidence Desk header */}
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[#ddd7ca] bg-[#efece3] px-4">
+  const sourcesContent = (
+    <div className="flex h-full min-h-0 flex-col bg-white">
+      {/* Sources header */}
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[#e5e1d8] bg-[#f9f8f5] px-4">
         <div className="flex items-center gap-2">
-          <BookOpen className="h-3.5 w-3.5 text-[#1e3f35]" strokeWidth={1.8} />
-          <h2 className="mv-kicker text-[#161513]">Evidence Desk</h2>
+          <BookOpen className="h-4 w-4 text-[#1d4a3d]" strokeWidth={1.85} />
+          <h2 className="text-xs font-semibold text-[#181715]">Sources</h2>
         </div>
 
         <div className="flex items-center gap-1.5">
           {conversationCitations.length > 1 && (
-            <div className="flex items-center gap-0.5 border border-[#c4bba8] bg-[#fffdf8] px-1 py-0.5">
+            <div className="flex items-center gap-0.5 rounded-md border border-[#d3cdc0] bg-white px-1 py-0.5">
               <button
                 type="button"
                 onClick={() => navigateCitation(-1)}
-                aria-label="Previous citation"
-                className="p-0.5 text-[#5c584f] hover:text-[#161513]"
+                aria-label="Previous source"
+                className="rounded p-0.5 text-[#5e5950] hover:bg-[#f3f1eb] hover:text-[#181715]"
               >
                 <ChevronLeft className="h-3 w-3" />
               </button>
-              <span className="px-1 font-mono text-[10px] text-[#4a463f]">
+              <span className="px-1 font-mono text-[10px] text-[#4e4a43]">
                 {activeCitationIndex >= 0
                   ? `${activeCitationIndex + 1}/${conversationCitations.length}`
                   : `0/${conversationCitations.length}`}
@@ -319,8 +330,8 @@ export function ResearchStudioView({
               <button
                 type="button"
                 onClick={() => navigateCitation(1)}
-                aria-label="Next citation"
-                className="p-0.5 text-[#5c584f] hover:text-[#161513]"
+                aria-label="Next source"
+                className="rounded p-0.5 text-[#5e5950] hover:bg-[#f3f1eb] hover:text-[#181715]"
               >
                 <ChevronRight className="h-3 w-3" />
               </button>
@@ -328,9 +339,9 @@ export function ResearchStudioView({
           )}
           <button
             type="button"
-            onClick={() => setMobileSourceOpen(false)}
-            aria-label="Close Evidence Desk"
-            className="mv-studio-drawer-only rounded-[2px] p-1 text-[#767066] hover:bg-[#e1dbd0] hover:text-[#161513]"
+            onClick={() => setSourceDrawerOpen(false)}
+            aria-label="Close Sources"
+            className="mv-studio-drawer-only rounded-md p-1 text-[#757067] hover:bg-[#e7e3da] hover:text-[#181715]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -338,21 +349,30 @@ export function ResearchStudioView({
       </div>
 
       {!activeConversation ? (
-        <div className="flex flex-1 items-center justify-center p-8 text-center font-editorial text-base italic text-[#767066]">
-          Select an investigation to inspect source pages and cited excerpts.
+        <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#f3f1eb] text-[#757067]">
+            <FileSearch className="h-5 w-5" strokeWidth={1.75} />
+          </div>
+          <p className="mt-3 text-sm font-medium text-[#181715]">
+            Source viewer
+          </p>
+          <p className="mt-1 max-w-[230px] text-xs leading-relaxed text-[#757067]">
+            Open a conversation and click any citation to jump right to the
+            matching PDF page.
+          </p>
         </div>
       ) : (
         <>
-          {/* Source volume switcher */}
-          <div className="border-b border-[#ddd7ca] bg-[#f6f3ec] px-3 py-2">
+          {/* Source document switcher */}
+          <div className="border-b border-[#e5e1d8] bg-[#f9f8f5] px-3 py-2">
             <label htmlFor="source-doc-select" className="sr-only">
-              Select source volume
+              Select source document
             </label>
             <select
               id="source-doc-select"
               name="sourceDocument"
               value={activeDocument?.id ?? ''}
-              onChange={(e) => openDocumentInExplorer(e.target.value, 1)}
+              onChange={(e) => openDocumentInSources(e.target.value, 1)}
               className="mv-input py-1.5 text-xs font-medium"
             >
               {activeConversation.documents.map((doc) => (
@@ -363,7 +383,7 @@ export function ResearchStudioView({
             </select>
           </div>
 
-          {/* Specimen PDF reader */}
+          {/* PDF Reader */}
           <div className="min-h-[300px] flex-1 overflow-hidden">
             {activeDocument ? (
               <PdfSourceViewer
@@ -375,37 +395,37 @@ export function ResearchStudioView({
                 onHighlightStatusChange={setHighlightStatus}
               />
             ) : (
-              <div className="p-6 text-center text-xs text-[#767066]">
-                No source volumes attached.
+              <div className="p-6 text-center text-xs text-[#757067]">
+                No documents attached to this conversation.
               </div>
             )}
           </div>
 
-          {/* Verbatim Pull-Quote Evidence Panel */}
+          {/* Selected quote card */}
           {activeCitation && (
-            <div className="mv-scroll max-h-48 overflow-y-auto border-t border-[#a65e3a]/35 bg-[#f8ede6] p-4">
+            <div className="mv-scroll mv-enter max-h-48 overflow-y-auto border-t border-[#e8c2b0] bg-[#fdf0ea] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[#a65e3a]">
-                  <Highlighter className="h-3 w-3" />
-                  <span>Folio p. {activeCitation.page_number}</span>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#9e4f2b]">
+                  <Highlighter className="h-3.5 w-3.5" />
+                  <span>Page {activeCitation.page_number}</span>
                 </div>
-                <span className="font-mono text-[10px] text-[#76503b]">
+                <span className="rounded-full border border-[#e8c2b0] bg-white px-2 py-0.5 text-[10px] font-medium text-[#9e4f2b]">
                   {highlightStatus === 'highlighted'
-                    ? 'HIGHLIGHTED ON PAGE'
+                    ? 'Highlighted on page'
                     : activeCitation.excerpt
-                      ? 'EXCERPT BELOW'
-                      : 'PAGE REFERENCE'}
+                      ? 'Supporting excerpt'
+                      : 'Page reference'}
                 </span>
               </div>
 
               {activeCitation.excerpt ? (
-                <blockquote className="mt-2.5 border-l-2 border-[#a65e3a] pl-3 font-editorial text-[14px] italic leading-relaxed text-[#2c2622]">
+                <blockquote className="mt-2 rounded-md border border-[#e8c2b0]/80 bg-white p-2.5 text-xs leading-relaxed text-[#2c2925]">
                   &ldquo;{activeCitation.excerpt}&rdquo;
                 </blockquote>
               ) : (
-                <p className="mt-2 text-xs text-[#5c4a3f]">
-                  Navigated to page {activeCitation.page_number} (no saved
-                  excerpt for this earlier citation).
+                <p className="mt-2 text-xs text-[#6f4430]">
+                  Opened page {activeCitation.page_number}. No excerpt was saved
+                  with this earlier citation.
                 </p>
               )}
             </div>
@@ -415,28 +435,146 @@ export function ResearchStudioView({
     </div>
   );
 
+  // Reusable session creation form used both inline on empty Research and via "+ New research session"
+  const createSessionForm = (
+    <form
+      onSubmit={(e) => void handleCreateConversation(e)}
+      className="mv-surface mv-enter w-full max-w-lg space-y-5 p-6 text-left"
+    >
+      <div>
+        <h2 className="font-display text-lg font-semibold text-[#181715]">
+          Start a research session
+        </h2>
+        <p className="mt-1 text-sm text-[#757067]">
+          Give it a short name and pick the documents you want to ask about.
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="session-title" className="mv-label block">
+          Session name
+        </label>
+        <input
+          id="session-title"
+          name="title"
+          type="text"
+          required
+          value={newTitle}
+          onChange={(e) => setNewTitle(e.target.value)}
+          placeholder="e.g. Literature review notes"
+          className="mv-input mt-1.5"
+        />
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between">
+          <span className="mv-label">Documents</span>
+          <span className="font-mono text-[11px] text-[#757067]">
+            {selectedDocIds.length} selected
+          </span>
+        </div>
+
+        {documents.length === 0 ? (
+          <div className="mt-2 rounded-lg border border-[#e8c2b0] bg-[#fdf0ea] p-4 text-sm text-[#6f4430]">
+            <p>You don&apos;t have any ready PDFs yet. Upload one to get started.</p>
+            {onGoToLibrary && (
+              <button
+                type="button"
+                onClick={onGoToLibrary}
+                className="mv-btn-secondary mt-3 text-xs"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Go to Library</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <ul className="mt-2 max-h-52 space-y-1.5 overflow-y-auto rounded-lg border border-[#e5e1d8] bg-[#f9f8f5] p-2">
+            {documents.map((doc) => {
+              const checked = selectedDocIds.includes(doc.id);
+              return (
+                <li key={doc.id}>
+                  <label
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 text-sm transition ${
+                      checked
+                        ? 'border-[#bdd4cb] bg-white font-medium text-[#181715]'
+                        : 'border-transparent text-[#4e4a43] hover:bg-white/70'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleDocument(doc.id)}
+                      className="h-4 w-4 rounded border-[#d3cdc0] text-[#1d4a3d] focus:ring-[#1d4a3d]"
+                    />
+                    <FileText className="h-4 w-4 shrink-0 text-[#1d4a3d]" />
+                    <span className="truncate">{doc.original_filename}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2.5 pt-1">
+        <button
+          type="submit"
+          disabled={creating || documents.length === 0}
+          className="mv-btn-primary"
+        >
+          {creating ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Starting…</span>
+            </>
+          ) : (
+            <>
+              <span>Start session</span>
+              <ArrowRight className="h-4 w-4" />
+            </>
+          )}
+        </button>
+        {activeConversation && (
+          <button
+            type="button"
+            onClick={() => setShowCreateForm(false)}
+            className="mv-btn-secondary"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+
   return (
     <div className="flex h-full min-h-[calc(100vh-3.5rem)] flex-col lg:min-h-screen">
-      {/* Slim Desk Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ddd7ca] bg-[#f6f3ec] px-5 py-3.5 sm:px-7">
-        <div className="flex items-baseline gap-3">
-          <span className="mv-kicker">03 · Research Desk</span>
-          <h1 className="font-editorial text-xl font-normal text-[#161513] sm:text-2xl">
+      {/* Slim Top Bar */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e1d8] bg-[#f9f8f5] px-5 py-3 sm:px-6">
+        <div className="flex items-center gap-2.5">
+          <h1 className="font-display text-lg font-semibold text-[#181715]">
             {activeConversation && !showCreateForm
               ? activeConversation.title
-              : 'Investigations'}
+              : 'Research'}
           </h1>
+          {activeConversation && !showCreateForm && (
+            <span className="hidden rounded-full bg-[#eaf2ef] px-2 py-0.5 text-[11px] font-medium text-[#1d4a3d] sm:inline-flex">
+              {activeConversation.documents.length}{' '}
+              {activeConversation.documents.length === 1 ? 'document' : 'documents'}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
           {activeConversation && (
             <button
               type="button"
-              onClick={() => setMobileSourceOpen(true)}
+              onClick={() => setSourceDrawerOpen(true)}
               className="mv-btn-secondary mv-studio-drawer-only"
             >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Evidence ({activeConversation.documents.length})</span>
+              <BookOpen className="h-4 w-4" />
+              <span>Sources</span>
             </button>
           )}
           <button
@@ -447,8 +585,8 @@ export function ResearchStudioView({
             }}
             className="mv-btn-primary"
           >
-            <Plus className="h-3.5 w-3.5" />
-            <span>New Thread</span>
+            <Plus className="h-4 w-4" />
+            <span>New research session</span>
           </button>
         </div>
       </header>
@@ -456,21 +594,23 @@ export function ResearchStudioView({
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 border-b border-[#9b2c2c]/30 bg-[#f9ecec] px-6 py-2.5 text-sm text-[#7f1d1d]"
+          className="flex items-start gap-2.5 border-b border-rose-200 bg-rose-50 px-6 py-2.5 text-sm text-rose-700"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Ruled 3-column Research Desk */}
-      <div className="mv-studio-grid flex-1 !gap-0">
-        {/* Left rail: Thread Index */}
-        <aside className="flex flex-col border-b border-[#ddd7ca] bg-[#f6f3ec] lg:border-b-0 lg:border-r lg:max-h-[calc(100vh-3.75rem)]">
-          <div className="flex h-10 shrink-0 items-center justify-between border-b border-[#ddd7ca] px-4">
-            <h2 className="mv-kicker">Threads</h2>
-            <span className="font-mono text-[10px] text-[#767066]">
-              {String(conversations.length).padStart(2, '0')}
+      {/* 3-pane Research Studio */}
+      <div className="mv-studio-grid flex-1">
+        {/* Left rail: Conversations */}
+        <aside className="flex flex-col border-b border-[#e5e1d8] bg-[#f9f8f5] lg:max-h-[calc(100vh-3.75rem)] lg:border-b-0 lg:border-r">
+          <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#e5e1d8] px-4">
+            <h2 className="text-xs font-semibold text-[#4e4a43]">
+              Conversations
+            </h2>
+            <span className="font-mono text-[11px] text-[#757067]">
+              {conversations.length}
             </span>
           </div>
 
@@ -480,16 +620,19 @@ export function ResearchStudioView({
                 {[0, 1, 2].map((i) => (
                   <div
                     key={i}
-                    className="h-12 animate-pulse bg-[#efece3]"
+                    className="h-12 animate-pulse rounded-lg bg-[#efece5]"
                   />
                 ))}
               </div>
             ) : conversations.length === 0 ? (
-              <p className="px-2 py-8 text-center font-editorial text-sm italic text-[#767066]">
-                No threads yet.
-              </p>
+              <div className="px-3 py-8 text-center">
+                <MessageSquare className="mx-auto h-5 w-5 text-[#938d82]" />
+                <p className="mt-2 text-xs text-[#757067]">
+                  Your research conversations will appear here.
+                </p>
+              </div>
             ) : (
-              <ul className="divide-y divide-[#e8e3d6]">
+              <ul className="space-y-1">
                 {conversations.map((conv) => {
                   const isActive =
                     !showCreateForm && activeConversation?.id === conv.id;
@@ -498,24 +641,16 @@ export function ResearchStudioView({
                       <button
                         type="button"
                         onClick={() => void handleSelectConversation(conv.id)}
-                        className={`relative w-full px-3 py-3 text-left transition ${
+                        className={`w-full rounded-lg px-3 py-2 text-left transition ${
                           isActive
-                            ? 'bg-[#fffdf8] text-[#161513]'
-                            : 'text-[#5c584f] hover:bg-[#efece3]/70 hover:text-[#161513]'
+                            ? 'bg-white font-medium text-[#181715] shadow-xs ring-1 ring-[#e5e1d8]'
+                            : 'text-[#4e4a43] hover:bg-[#efece5]'
                         }`}
                       >
-                        {isActive && (
-                          <span
-                            className="absolute inset-y-0 left-0 w-[2px] bg-[#a65e3a]"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <div className="truncate font-editorial text-[15px] leading-snug">
-                          {conv.title}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[10px] text-[#9f9686]">
+                        <div className="truncate text-sm">{conv.title}</div>
+                        <div className="mt-0.5 text-[11px] text-[#757067]">
                           {conv.documents.length}{' '}
-                          {conv.documents.length === 1 ? 'volume' : 'volumes'}
+                          {conv.documents.length === 1 ? 'document' : 'documents'}
                         </div>
                       </button>
                     </li>
@@ -526,190 +661,126 @@ export function ResearchStudioView({
           </div>
         </aside>
 
-        {/* Center pane: Editorial Reading & Inquiry Sheet */}
-        <section className="flex min-h-[540px] flex-col bg-[#fffdf8] lg:max-h-[calc(100vh-3.75rem)]">
+        {/* Center pane: Q&A Workspace */}
+        <section className="flex min-h-[540px] flex-col bg-white lg:max-h-[calc(100vh-3.75rem)]">
           {showCreateForm ? (
-            <form
-              onSubmit={(e) => void handleCreateConversation(e)}
-              className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 overflow-y-auto px-6 py-10"
-            >
-              <div className="border-b border-[#161513] pb-4">
-                <span className="mv-kicker">New Investigation</span>
-                <h2 className="mt-2 font-editorial text-3xl font-normal text-[#161513]">
-                  Define your inquiry scope
+            <div className="flex flex-1 items-center justify-center overflow-y-auto bg-[#f9f8f5]/60 p-6">
+              {createSessionForm}
+            </div>
+          ) : loadingConversation ? (
+            <div className="flex flex-1 items-center justify-center gap-2 text-sm text-[#757067]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#1d4a3d]" />
+              <span>Loading conversation…</span>
+            </div>
+          ) : !activeConversation ? (
+            /* Purposeful, inviting empty Research screen (zero fake data) */
+            <div className="mv-ambient-canvas flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-10">
+              <div className="mb-6 max-w-lg text-center">
+                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#181715] sm:text-3xl">
+                  Ask questions across your PDFs
                 </h2>
-                <p className="mt-1.5 text-sm text-[#5c584f]">
-                  Name this thread and bind the indexed PDF volumes MindVault
-                  should search.
+                <p className="mt-2 text-sm leading-relaxed text-[#757067]">
+                  Select documents, ask a question, and click any citation to
+                  check the exact source page side by side.
                 </p>
               </div>
 
-              <div>
-                <label htmlFor="thread-title" className="mv-kicker block text-[#4a463f]">
-                  Thread title
-                </label>
-                <input
-                  id="thread-title"
-                  name="title"
-                  type="text"
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Attention mechanisms in long-context models"
-                  className="mv-input mt-2"
-                />
-              </div>
+              {createSessionForm}
 
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="mv-kicker text-[#4a463f]">
-                    Bound source volumes
-                  </span>
-                  <span className="font-mono text-[10px] text-[#767066]">
-                    {selectedDocIds.length} SELECTED
-                  </span>
-                </div>
-
-                {documents.length === 0 ? (
-                  <p className="mt-3 border-l-2 border-[#a65e3a] bg-[#f8ede6] px-4 py-3 text-xs text-[#6e3f27]">
-                    No indexed volumes are in your archive yet. Upload a PDF
-                    first from the Archive view.
-                  </p>
-                ) : (
-                  <ul className="mt-3 max-h-60 divide-y divide-[#e8e3d6] overflow-y-auto border-t border-b border-[#ddd7ca]">
-                    {documents.map((doc) => {
-                      const checked = selectedDocIds.includes(doc.id);
-                      return (
-                        <li key={doc.id}>
-                          <label
-                            className={`flex cursor-pointer items-center gap-3 px-2 py-2.5 text-sm transition ${
-                              checked
-                                ? 'bg-[#e8efec]/60 text-[#161513]'
-                                : 'text-[#4a463f] hover:bg-[#f6f3ec]'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleDocument(doc.id)}
-                              className="h-3.5 w-3.5 rounded-[2px] border-[#c4bba8] text-[#1e3f35] focus:ring-[#1e3f35]"
-                            />
-                            <FileText className="h-3.5 w-3.5 shrink-0 text-[#1e3f35]" />
-                            <span className="truncate font-editorial text-[15px]">
-                              {doc.original_filename}
-                            </span>
-                          </label>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+              <div className="mt-8 grid w-full max-w-lg grid-cols-3 gap-3 text-center">
+                {[
+                  { icon: Upload, label: '1. Select PDFs' },
+                  { icon: Sparkles, label: '2. Ask & get answer' },
+                  { icon: Highlighter, label: '3. Verify citations' },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.label}
+                      className="rounded-lg border border-[#e5e1d8] bg-white/80 px-2.5 py-3"
+                    >
+                      <Icon className="mx-auto h-4 w-4 text-[#1d4a3d]" />
+                      <div className="mt-1.5 text-[11px] font-medium text-[#4e4a43]">
+                        {item.label}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-
-              <div className="flex items-center gap-2.5 pt-2">
-                <button
-                  type="submit"
-                  disabled={creating || documents.length === 0}
-                  className="mv-btn-primary"
-                >
-                  {creating ? 'Opening thread…' : 'Open Investigation'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowCreateForm(false)}
-                  className="mv-btn-secondary"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : loadingConversation ? (
-            <div className="my-auto p-8 text-center font-editorial text-base italic text-[#767066]">
-              Opening research sheet…
-            </div>
-          ) : !activeConversation ? (
-            <div className="mx-auto my-auto w-full max-w-md px-6 py-12">
-              <EmptyState
-                icon={BookMarked}
-                title="Research Desk"
-                description="Choose an existing investigation in Threads, or open a new sheet bound to your indexed PDF volumes."
-                action={
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateForm(true)}
-                    className="mv-btn-primary"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>New Thread</span>
-                  </button>
-                }
-              />
             </div>
           ) : (
             <>
-              {/* Active corpus bar */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-[#e8e3d6] bg-[#faf7f0] px-6 py-2.5">
-                <span className="mv-kicker mr-1">Corpus</span>
+              {/* Attached documents strip */}
+              <div className="flex flex-wrap items-center gap-2 border-b border-[#e5e1d8] bg-[#f9f8f5]/70 px-5 py-2.5">
+                <span className="text-xs font-medium text-[#757067]">
+                  Using:
+                </span>
                 {activeConversation.documents.map((doc) => (
                   <button
                     key={doc.id}
                     type="button"
-                    onClick={() => openDocumentInExplorer(doc.id, 1)}
-                    className={`inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[10px] transition ${
+                    onClick={() => openDocumentInSources(doc.id, 1)}
+                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                       activeDocument?.id === doc.id
-                        ? 'border-[#1e3f35] bg-[#e8efec] text-[#152e27]'
-                        : 'border-[#ddd7ca] bg-[#fffdf8] text-[#5c584f] hover:border-[#1e3f35]/50'
+                        ? 'border-[#bdd4cb] bg-[#eaf2ef] text-[#1d4a3d]'
+                        : 'border-[#e5e1d8] bg-white text-[#4e4a43] hover:border-[#bdd4cb]'
                     }`}
                   >
-                    <FileText className="h-2.5 w-2.5" />
-                    <span className="max-w-[160px] truncate">
+                    <FileText className="h-3.5 w-3.5 text-[#1d4a3d]" />
+                    <span className="max-w-[170px] truncate">
                       {doc.original_filename}
                     </span>
                   </button>
                 ))}
               </div>
 
-              {/* Editorial Research Sheet */}
-              <div className="mv-scroll flex-1 overflow-y-auto px-6 py-8 sm:px-9">
+              {/* Messages */}
+              <div className="mv-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-8">
                 {activeConversation.messages.length === 0 ? (
-                  <div className="mx-auto max-w-lg py-10">
-                    <EmptyState
-                      icon={BookMarked}
-                      title="Blank research sheet"
-                      description="Pose a focused question below. MindVault will gather relevant passages and draft a cited research note."
-                    />
+                  <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center py-10 text-center">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#eaf2ef] text-[#1d4a3d]">
+                      <Sparkles className="h-5 w-5" />
+                    </div>
+                    <h3 className="mt-3 text-base font-semibold text-[#181715]">
+                      Ready for your first question
+                    </h3>
+                    <p className="mt-1 text-sm text-[#757067]">
+                      Type a question below. Answers will include clickable
+                      citations linking back to the exact PDF page.
+                    </p>
                   </div>
                 ) : (
-                  <div className="mx-auto max-w-[66ch] space-y-10">
+                  <div className="mx-auto max-w-[66ch] space-y-6">
                     {activeConversation.messages.map((msg) =>
                       msg.role === 'user' ? (
-                        <div key={msg.id} className="border-t border-[#161513] pt-4">
-                          <div className="mv-kicker text-[#a65e3a]">
-                            Research Inquiry
+                        <div key={msg.id} className="mv-enter">
+                          <div className="text-[11px] font-medium text-[#757067]">
+                            You asked
                           </div>
-                          <h3 className="mt-2 font-editorial text-[24px] font-normal leading-snug tracking-[-0.015em] text-[#161513]">
+                          <div className="mt-1 rounded-xl bg-[#f3f1eb] px-4 py-3 text-[15px] font-medium leading-snug text-[#181715]">
                             {msg.content}
-                          </h3>
+                          </div>
                         </div>
                       ) : (
                         <article
                           key={msg.id}
-                          className="border-l-2 border-[#1e3f35] pl-5"
+                          className="mv-enter rounded-xl border border-[#e5e1d8] bg-white p-5 shadow-xs"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="mv-kicker text-[#1e3f35]">
-                              Grounded Note
-                            </span>
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1d4a3d]">
+                              <Sparkles className="h-3.5 w-3.5" />
+                              <span>Answer</span>
+                            </div>
                             <button
                               type="button"
                               onClick={() =>
-                                void handleCopyNote(msg.id, msg.content)
+                                void handleCopyAnswer(msg.id, msg.content)
                               }
-                              className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[#767066] transition hover:text-[#161513]"
+                              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-[#757067] transition hover:bg-[#f3f1eb] hover:text-[#181715]"
                             >
                               {copiedId === msg.id ? (
                                 <>
-                                  <Check className="h-3 w-3 text-[#1e3f35]" />
+                                  <Check className="h-3 w-3 text-[#1d4a3d]" />
                                   <span>Copied</span>
                                 </>
                               ) : (
@@ -721,82 +792,82 @@ export function ResearchStudioView({
                             </button>
                           </div>
 
-                          <div className="mt-3 whitespace-pre-wrap text-[15px] leading-[1.72] text-[#262420]">
+                          <div className="mt-2.5 whitespace-pre-wrap text-[15px] leading-[1.68] text-[#282622]">
                             {msg.content}
                           </div>
 
                           {msg.citations.length > 0 && (
-                            <footer className="mt-5 border-t border-[#e8e3d6] pt-3">
-                              <div className="mv-kicker mb-2">
-                                Referenced Sources
+                            <div className="mt-4 border-t border-[#efece5] pt-3">
+                              <div className="mb-2 text-[11px] font-medium text-[#757067]">
+                                Sources — click to open PDF page
                               </div>
-                              <ol className="flex flex-wrap gap-2">
+                              <div className="flex flex-wrap gap-1.5">
                                 {msg.citations.map((citation, index) => {
                                   const isFocused =
                                     activeCitation?.chunk_id ===
                                     citation.chunk_id;
                                   return (
-                                    <li key={`${citation.chunk_id}-${index}`}>
-                                      <button
-                                        type="button"
-                                        onClick={() => selectCitation(citation)}
-                                        className={`inline-flex items-center gap-1.5 border px-2 py-1 text-[11px] transition ${
-                                          isFocused
-                                            ? 'border-[#a65e3a] bg-[#f8ede6] text-[#5e311a]'
-                                            : 'border-[#ddd7ca] bg-[#f6f3ec] text-[#4a463f] hover:border-[#a65e3a]/60 hover:bg-[#f8ede6]/70'
-                                        }`}
-                                      >
-                                        <span className="font-mono text-[10px] font-medium text-[#a65e3a]">
-                                          [{index + 1}]
-                                        </span>
-                                        <span className="max-w-[165px] truncate font-medium">
-                                          {citation.original_filename}
-                                        </span>
-                                        <span className="font-mono text-[10px] text-[#767066]">
-                                          p.{citation.page_number}
-                                        </span>
-                                      </button>
-                                    </li>
+                                    <button
+                                      key={`${citation.chunk_id}-${index}`}
+                                      type="button"
+                                      onClick={() => selectCitation(citation)}
+                                      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition active:scale-[0.98] ${
+                                        isFocused
+                                          ? 'border-[#c2663d] bg-[#fdf0ea] font-medium text-[#9e4f2b]'
+                                          : 'border-[#e5e1d8] bg-[#f9f8f5] text-[#4e4a43] hover:border-[#e8c2b0] hover:bg-[#fdf0ea]'
+                                      }`}
+                                    >
+                                      <span className="font-mono text-[10px] font-semibold text-[#c2663d]">
+                                        [{index + 1}]
+                                      </span>
+                                      <span className="max-w-[165px] truncate">
+                                        {citation.original_filename}
+                                      </span>
+                                      <span className="font-mono text-[10px] text-[#757067]">
+                                        p.{citation.page_number}
+                                      </span>
+                                    </button>
                                   );
                                 })}
-                              </ol>
-                            </footer>
+                              </div>
+                            </div>
                           )}
                         </article>
                       ),
                     )}
 
                     {sending && (
-                      <div className="border-l-2 border-[#a65e3a] pl-5 font-editorial text-base italic text-[#767066]">
-                        Consulting source volumes and drafting research note…
+                      <div className="mv-enter flex items-center gap-2.5 rounded-xl border border-[#bdd4cb] bg-[#eaf2ef]/70 px-4 py-3 text-sm text-[#1d4a3d]">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Searching your documents and writing an answer…</span>
                       </div>
                     )}
                   </div>
                 )}
               </div>
 
-              {/* Ruled Inquiry Composer */}
+              {/* Prominent Question Composer */}
               <form
                 onSubmit={(e) => void handleAsk(e)}
-                className="border-t border-[#ddd7ca] bg-[#f6f3ec] px-6 py-4"
+                className="border-t border-[#e5e1d8] bg-[#f9f8f5] px-5 py-4"
               >
-                <div className="mx-auto flex max-w-[66ch] items-center gap-2 border border-[#c4bba8] bg-[#fffdf8] px-3 py-1.5 focus-within:border-[#1e3f35]">
+                <div className="mx-auto flex max-w-[66ch] items-center gap-2 rounded-xl border border-[#d3cdc0] bg-white px-3.5 py-1.5 shadow-xs transition focus-within:border-[#1d4a3d] focus-within:ring-2 focus-within:ring-[#1d4a3d]/12">
                   <input
                     id="research-question"
                     name="question"
                     type="text"
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="Draft a research inquiry across the attached volumes…"
+                    placeholder="Ask a question about these documents…"
                     disabled={sending}
-                    aria-label="Research inquiry"
-                    className="flex-1 bg-transparent py-1.5 text-sm text-[#161513] placeholder:text-[#9f9686] focus:outline-none disabled:opacity-50"
+                    aria-label="Ask a question"
+                    className="flex-1 bg-transparent py-1.5 text-sm text-[#181715] placeholder:text-[#938d82] focus:outline-none disabled:opacity-50"
                   />
                   <button
                     type="submit"
                     disabled={sending || !question.trim()}
-                    aria-label="Submit inquiry"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] bg-[#1e3f35] text-[#f6f3ec] transition hover:bg-[#152e27] disabled:opacity-40"
+                    aria-label="Send question"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1d4a3d] text-white transition hover:bg-[#15382e] active:scale-95 disabled:opacity-40"
                   >
                     <ArrowUp className="h-4 w-4" />
                   </button>
@@ -806,22 +877,22 @@ export function ResearchStudioView({
           )}
         </section>
 
-        {/* Right rail: Evidence Desk (inline 440px on 1400px+, slide-over drawer below) */}
-        <aside className="mv-studio-explorer flex-col overflow-hidden border-l border-[#ddd7ca] lg:max-h-[calc(100vh-3.75rem)]">
-          {explorerContent}
+        {/* Right rail: Sources (inline on 1400px+, drawer below) */}
+        <aside className="mv-studio-explorer flex-col overflow-hidden border-l border-[#e5e1d8] lg:max-h-[calc(100vh-3.75rem)]">
+          {sourcesContent}
         </aside>
       </div>
 
-      {/* Slide-over Evidence Desk drawer for laptop / tablet / mobile (< 1400px) */}
-      {mobileSourceOpen && (
+      {/* Smooth slide-over Sources drawer (< 1400px) */}
+      {sourceDrawerOpen && (
         <div className="fixed inset-0 z-50 min-[1400px]:hidden">
           <div
-            className="fixed inset-0 bg-[#161513]/40"
-            onClick={() => setMobileSourceOpen(false)}
+            className="mv-backdrop-enter fixed inset-0 bg-[#181715]/35 backdrop-blur-[1px]"
+            onClick={() => setSourceDrawerOpen(false)}
             aria-hidden="true"
           />
-          <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col border-l border-[#ddd7ca] bg-[#fffdf8] shadow-2xl">
-            {explorerContent}
+          <aside className="mv-drawer-enter fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col border-l border-[#e5e1d8] bg-white shadow-2xl">
+            {sourcesContent}
           </aside>
         </div>
       )}

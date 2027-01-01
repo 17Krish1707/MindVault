@@ -1,28 +1,36 @@
 @import "tailwindcss";
 
 @theme {
-  /* Archival Paper & Ink Palette — Editorial Intelligence */
-  --color-paper: #f6f3ec;
-  --color-vellum: #efece3;
-  --color-folio: #fffdf8;
-  --color-ink: #161513;
-  --color-ink-2: #4a463f;
-  --color-ink-muted: #767066;
-  --color-rule: #ddd7ca;
-  --color-rule-strong: #c4bba8;
+  /* Modern Warm Stone Palette */
+  --color-canvas: #f9f8f5;
+  --color-sidebar: #f3f1eb;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f6f4ef;
+  --color-ink: #181715;
+  --color-ink-2: #4e4a43;
+  --color-ink-muted: #757067;
+  --color-border: #e5e1d8;
+  --color-border-strong: #d3cdc0;
 
-  /* Botanical Pine (primary) & Terracotta Bookmark (citation accent) */
-  --color-pine: #1e3f35;
-  --color-pine-hover: #152e27;
-  --color-pine-deep: #162a24;
-  --color-pine-wash: #e8efec;
-  --color-bookmark: #a65e3a;
-  --color-bookmark-wash: #f8ede6;
+  /* Natural Pine (primary) & Terracotta (citation accent) */
+  --color-pine: #1d4a3d;
+  --color-pine-hover: #15382e;
+  --color-pine-deep: #132c25;
+  --color-pine-soft: #eaf2ef;
+  --color-pine-border: #bdd4cb;
+  --color-cite: #c2663d;
+  --color-cite-soft: #fdf0ea;
+  --color-cite-border: #e8c2b0;
 
-  /* Typography System */
-  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Delicate Modern Shadows */
+  --shadow-xs: 0 1px 2px rgba(24, 23, 21, 0.04);
+  --shadow-card: 0 1px 3px rgba(24, 23, 21, 0.04), 0 1px 2px rgba(24, 23, 21, 0.02);
+  --shadow-lift: 0 6px 18px -6px rgba(24, 23, 21, 0.09), 0 2px 6px -2px rgba(24, 23, 21, 0.04);
 }
 
 @layer base {
@@ -34,7 +42,7 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: var(--color-paper);
+    background-color: var(--color-canvas);
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -42,37 +50,115 @@
 
   h1,
   h2,
-  .font-editorial {
-    font-family: var(--font-serif);
-    font-optical-sizing: auto;
+  h3,
+  .font-display {
+    font-family: var(--font-display);
   }
 
   ::selection {
-    background-color: #f3dfd2;
-    color: #161513;
+    background-color: #f5d8cb;
+    color: #181715;
+  }
+}
+
+/* Subtle atmospheric wash for workspace headers */
+.mv-ambient-canvas {
+  background-image: radial-gradient(
+    ellipse 70% 260px at 50% 0%,
+    rgba(29, 74, 61, 0.055),
+    transparent 72%
+  );
+}
+
+/* Intentional motion primitives */
+@keyframes mv-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mv-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes mv-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.mv-enter {
+  animation: mv-fade-up 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mv-drawer-enter {
+  animation: mv-slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mv-backdrop-enter {
+  animation: mv-fade-in 180ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-enter,
+  .mv-drawer-enter,
+  .mv-backdrop-enter {
+    animation: none !important;
+  }
+
+  * {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
 @layer components {
-  /* Crisp architectural buttons — subtle 3px radius, restrained elevation */
+  .mv-surface {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    box-shadow: var(--shadow-card);
+  }
+
   .mv-btn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
-    border-radius: 3px;
+    border-radius: 7px;
     background-color: var(--color-pine);
-    color: #f8f5ee;
-    font-size: 0.8125rem;
+    color: #ffffff;
+    font-size: 0.875rem;
     font-weight: 500;
-    letter-spacing: 0.01em;
-    padding: 0.52rem 1rem;
-    transition: background-color 150ms ease, opacity 150ms ease;
+    padding: 0.5rem 0.95rem;
+    transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 120ms ease,
+      opacity 150ms ease;
     cursor: pointer;
+    box-shadow: var(--shadow-xs);
   }
 
   .mv-btn-primary:hover:not(:disabled) {
     background-color: var(--color-pine-hover);
+  }
+
+  .mv-btn-primary:active:not(:disabled) {
+    transform: scale(0.985);
   }
 
   .mv-btn-primary:focus-visible {
@@ -90,21 +176,25 @@
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
-    border-radius: 3px;
-    background-color: transparent;
-    border: 1px solid var(--color-rule-strong);
+    border-radius: 7px;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
     color: var(--color-ink);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 500;
-    letter-spacing: 0.01em;
-    padding: 0.52rem 0.95rem;
-    transition: background-color 150ms ease, border-color 150ms ease;
+    padding: 0.5rem 0.9rem;
+    transition: background-color 150ms ease, border-color 150ms ease,
+      transform 120ms ease;
     cursor: pointer;
   }
 
   .mv-btn-secondary:hover:not(:disabled) {
-    background-color: var(--color-vellum);
-    border-color: var(--color-ink-muted);
+    background-color: var(--color-surface-hover);
+    border-color: #bbb3a4;
+  }
+
+  .mv-btn-secondary:active:not(:disabled) {
+    transform: scale(0.985);
   }
 
   .mv-btn-secondary:focus-visible {
@@ -120,9 +210,9 @@
   .mv-input {
     display: block;
     width: 100%;
-    border-radius: 3px;
-    border: 1px solid var(--color-rule-strong);
-    background-color: var(--color-folio);
+    border-radius: 7px;
+    border: 1px solid var(--color-border-strong);
+    background-color: var(--color-surface);
     padding: 0.55rem 0.75rem;
     font-size: 0.875rem;
     color: var(--color-ink);
@@ -130,35 +220,26 @@
   }
 
   .mv-input::placeholder {
-    color: var(--color-ink-muted);
+    color: #938d82;
   }
 
   .mv-input:focus {
     outline: none;
     border-color: var(--color-pine);
-    box-shadow: 0 0 0 2px rgba(30, 63, 53, 0.14);
+    box-shadow: 0 0 0 3px rgba(29, 74, 61, 0.12);
   }
 
-  .mv-kicker {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
+  .mv-label {
+    font-size: 0.8125rem;
     font-weight: 500;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-ink-muted);
-  }
-
-  .mv-folio {
-    background-color: var(--color-folio);
-    border: 1px solid var(--color-rule);
-    border-radius: 2px;
+    color: var(--color-ink-2);
   }
 }
 
-/* Subtle editorial scrollbars */
+/* Subtle custom scrollbars */
 .mv-scroll::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 .mv-scroll::-webkit-scrollbar-track {
@@ -166,18 +247,18 @@
 }
 
 .mv-scroll::-webkit-scrollbar-thumb {
-  background: #cdc5b5;
+  background: #d3cdc0;
   border-radius: 999px;
 }
 
 .mv-scroll::-webkit-scrollbar-thumb:hover {
-  background: #9f9686;
+  background: #aba395;
 }
 
-/* Deterministic responsive grid for Research Desk:
- * mobile/tablet (< 1024px): 1 column (Evidence Desk via slide-over drawer)
- * laptop (1024-1399px): 2 columns (Index Rail + Reading Sheet; Evidence Desk via drawer)
- * wide desktop (1400px+): 3 columns separated by hairline rules
+/* Deterministic responsive grid for Research:
+ * mobile/tablet (< 1024px): 1 column (Sources via slide-over drawer)
+ * laptop (1024-1399px): 2 columns (Conversations + spacious Q&A; Sources via drawer)
+ * wide desktop (1400px+): 3 columns side by side with inline PDF Sources panel
  */
 .mv-studio-grid {
   display: grid;
@@ -194,13 +275,13 @@
 
 @media (min-width: 1024px) {
   .mv-studio-grid {
-    grid-template-columns: 230px minmax(0, 1fr);
+    grid-template-columns: 240px minmax(0, 1fr);
   }
 }
 
 @media (min-width: 1400px) {
   .mv-studio-grid {
-    grid-template-columns: 220px minmax(0, 1fr) 440px;
+    grid-template-columns: 230px minmax(0, 1fr) 440px;
   }
 
   .mv-studio-explorer {
@@ -214,15 +295,16 @@
 
 /* Citation text-layer highlighting inside react-pdf */
 .mv-citation-highlight {
-  background-color: rgba(240, 198, 152, 0.72) !important;
-  border-radius: 1px;
-  box-shadow: 0 0 0 1px rgba(166, 94, 58, 0.4);
+  background-color: rgba(246, 199, 148, 0.72) !important;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(194, 102, 61, 0.42);
 }
 
 .mv-pdf-page .react-pdf__Page__canvas {
   margin: 0 auto;
-  border: 1px solid #d5cebf;
-  box-shadow: 0 2px 10px rgba(22, 21, 19, 0.08);
+  border-radius: 6px;
+  border: 1px solid #d7d1c4;
+  box-shadow: 0 2px 10px rgba(24, 23, 21, 0.08);
 }
 
 .mv-pdf-page .react-pdf__Page__textContent {

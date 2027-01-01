@@ -115,6 +115,7 @@ function App() {
           initialConversationId={pendingConversationId}
           initialSelectedDocIds={pendingDocIds}
           onConsumeInitialState={consumeResearchDeepLink}
+          onGoToLibrary={() => navigateTo('documents')}
         />
       )}
     </AppShell>

@@ -6,27 +6,27 @@ interface StatusBadgeProps {
 
 const STATUS_META: Record<
   DocumentStatus,
-  { label: string; text: string; dot: string }
+  { label: string; badge: string; dot: string }
 > = {
   completed: {
-    label: 'Indexed',
-    text: 'text-[#1e3f35]',
-    dot: 'bg-[#1e3f35]',
+    label: 'Ready',
+    badge: 'bg-[#eaf2ef] text-[#1d4a3d] border-[#bdd4cb]',
+    dot: 'bg-[#1d4a3d]',
   },
   processing: {
-    label: 'Indexing',
-    text: 'text-[#a65e3a]',
-    dot: 'bg-[#a65e3a] animate-pulse',
+    label: 'Processing',
+    badge: 'bg-[#fdf0ea] text-[#9e4f2b] border-[#e8c2b0]',
+    dot: 'bg-[#c2663d] animate-pulse',
   },
   pending: {
-    label: 'Queued',
-    text: 'text-[#767066]',
-    dot: 'bg-[#9f9686]',
+    label: 'Pending',
+    badge: 'bg-[#f3f1eb] text-[#5e5950] border-[#dcd7cb]',
+    dot: 'bg-[#938d82]',
   },
   failed: {
     label: 'Failed',
-    text: 'text-[#9b2c2c]',
-    dot: 'bg-[#9b2c2c]',
+    badge: 'bg-[#fdf1f1] text-[#9b2c2c] border-[#eccaca]',
+    dot: 'bg-[#c53030]',
   },
 };
 
@@ -34,7 +34,7 @@ export function StatusBadge({ status }: StatusBadgeProps) {
   const meta = STATUS_META[status];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-wide uppercase ${meta.text}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${meta.badge}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} aria-hidden="true" />
       {meta.label}

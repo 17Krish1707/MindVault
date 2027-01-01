@@ -206,9 +206,9 @@ export function PdfSourceViewer({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ddd7ca] bg-[#efece3] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e1d8] bg-[#f6f4ef] px-3 py-2">
         <div
-          className="max-w-[175px] truncate font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-[#4a463f]"
+          className="max-w-[175px] truncate text-xs font-medium text-[#181715]"
           title={filename}
         >
           {filename}
@@ -220,11 +220,11 @@ export function PdfSourceViewer({
             disabled={pageNumber <= 1 || numPages === 0}
             onClick={() => goToPage(pageNumber - 1)}
             aria-label="Previous page"
-            className="rounded-[2px] p-1 text-[#4a463f] transition hover:bg-[#e1dbd0] disabled:opacity-30"
+            className="rounded-md p-1 text-[#4e4a43] transition hover:bg-[#e7e3da] disabled:opacity-30"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
-          <span className="min-w-[54px] text-center font-mono text-[11px] text-[#4a463f]">
+          <span className="min-w-[54px] text-center font-mono text-[11px] text-[#4e4a43]">
             {numPages > 0 ? `${pageNumber} / ${numPages}` : '—'}
           </span>
           <button
@@ -232,19 +232,19 @@ export function PdfSourceViewer({
             disabled={numPages === 0 || pageNumber >= numPages}
             onClick={() => goToPage(pageNumber + 1)}
             aria-label="Next page"
-            className="rounded-[2px] p-1 text-[#4a463f] transition hover:bg-[#e1dbd0] disabled:opacity-30"
+            className="rounded-md p-1 text-[#4e4a43] transition hover:bg-[#e7e3da] disabled:opacity-30"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
 
-          <span className="mx-1 h-3.5 w-px bg-[#c4bba8]" aria-hidden="true" />
+          <span className="mx-1 h-3.5 w-px bg-[#d3cdc0]" aria-hidden="true" />
 
           <button
             type="button"
             disabled={zoom <= 0.75}
             onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.25).toFixed(2)))}
             aria-label="Zoom out"
-            className="rounded-[2px] p-1 text-[#4a463f] transition hover:bg-[#e1dbd0] disabled:opacity-30"
+            className="rounded-md p-1 text-[#4e4a43] transition hover:bg-[#e7e3da] disabled:opacity-30"
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </button>
@@ -253,7 +253,7 @@ export function PdfSourceViewer({
             onClick={() => setZoom(1)}
             aria-label="Fit to width"
             title="Fit to width"
-            className="rounded-[2px] p-1 text-[#4a463f] transition hover:bg-[#e1dbd0]"
+            className="rounded-md p-1 text-[#4e4a43] transition hover:bg-[#e7e3da]"
           >
             <Maximize2 className="h-3.5 w-3.5" />
           </button>
@@ -262,7 +262,7 @@ export function PdfSourceViewer({
             disabled={zoom >= 2}
             onClick={() => setZoom((z) => Math.min(2, +(z + 0.25).toFixed(2)))}
             aria-label="Zoom in"
-            className="rounded-[2px] p-1 text-[#4a463f] transition hover:bg-[#e1dbd0] disabled:opacity-30"
+            className="rounded-md p-1 text-[#4e4a43] transition hover:bg-[#e7e3da] disabled:opacity-30"
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </button>
@@ -272,16 +272,16 @@ export function PdfSourceViewer({
       {/* PDF canvas viewport */}
       <div
         ref={viewportRef}
-        className="mv-scroll flex-1 overflow-auto bg-[#e8e3d7] p-3"
+        className="mv-scroll flex-1 overflow-auto bg-[#eceae3] p-3"
       >
         {loadingPdf ? (
-          <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 font-mono text-[11px] text-[#5c584f]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#1e3f35]" />
-            <span>Loading authorized PDF…</span>
+          <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 text-xs text-[#757067]">
+            <Loader2 className="h-5 w-5 animate-spin text-[#1d4a3d]" />
+            <span>Loading PDF…</span>
           </div>
         ) : loadError ? (
-          <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 border-l-2 border-[#9b2c2c] bg-[#f9ecec] p-4 text-center text-xs text-[#7f1d1d]">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+          <div className="flex h-full min-h-[260px] flex-col items-center justify-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-4 text-center text-xs text-rose-700">
+            <AlertCircle className="h-5 w-5 shrink-0" />
             <span>{loadError}</span>
           </div>
         ) : blobUrl ? (
