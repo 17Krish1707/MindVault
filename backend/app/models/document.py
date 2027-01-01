@@ -7,6 +7,7 @@ from datetime import datetime
 from enum import Enum as PyEnum
 from typing import TYPE_CHECKING
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     DateTime,
@@ -96,11 +97,7 @@ class Document(Base):
 
 
 class DocumentChunk(Base):
-    """Extracted text chunk belonging to a document.
-
-    Embedding vectors will be added in a later milestone once the
-    embedding model and dimensions are finalized.
-    """
+    """Extracted text chunk belonging to a document with optional pgvector embedding."""
 
     __tablename__ = "document_chunks"
     __table_args__ = (
@@ -126,6 +123,10 @@ class DocumentChunk(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     page_number: Mapped[int] = mapped_column(Integer, nullable=False)
     token_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    embedding: Mapped[list[float] | None] = mapped_column(
+        Vector(384),
+        nullable=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

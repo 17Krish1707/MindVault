@@ -1,4 +1,4 @@
-"""Document upload, retrieval, ownership enforcement, and deletion logic."""
+"""Document upload, indexing, retrieval, ownership enforcement, and deletion logic."""
 
 import uuid
 from pathlib import Path
@@ -8,8 +8,15 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.document import Document, DocumentChunk, DocumentStatus
-from app.services.pdf_service import PDFExtractionError, extract_pages_from_bytes
-from app.services.storage_service import delete_file, generate_storage_key, save_file
+from app.services.chunking_service import chunk_pages
+from app.services.embedding_service import EmbeddingError, embed_texts
+from app.services.pdf_service import ExtractedPage, PDFExtractionError, extract_pages_from_bytes
+from app.services.storage_service import (
+    delete_file,
+    generate_storage_key,
+    resolve_storage_path,
+    save_file,
+)
 
 PDF_MAGIC_PREFIX = b"%PDF-"
 ALLOWED_PDF_MIME_TYPES = {
@@ -67,6 +74,25 @@ def validate_pdf_upload(
     return clean_name
 
 
+def _build_indexed_chunks(pages: list[ExtractedPage]) -> list[DocumentChunk]:
+    """Chunk extracted PDF pages and batch-embed them into DocumentChunk objects."""
+    text_chunks = chunk_pages(pages)
+    if not text_chunks:
+        return []
+
+    embeddings = embed_texts([chunk.content for chunk in text_chunks])
+    return [
+        DocumentChunk(
+            chunk_index=chunk.chunk_index,
+            content=chunk.content,
+            page_number=chunk.page_number,
+            token_count=chunk.token_count,
+            embedding=embedding,
+        )
+        for chunk, embedding in zip(text_chunks, embeddings, strict=True)
+    ]
+
+
 def create_uploaded_document(
     db: Session,
     user_id: uuid.UUID,
@@ -74,7 +100,7 @@ def create_uploaded_document(
     content_type: str | None,
     data: bytes,
 ) -> Document:
-    """Validate, persist to storage, extract basic page text, and save DB rows."""
+    """Validate, persist to storage, extract/chunk/embed text, and save DB rows."""
     clean_name = validate_pdf_upload(filename, content_type, data)
     storage_key = generate_storage_key(".pdf")
 
@@ -91,25 +117,14 @@ def create_uploaded_document(
 
     try:
         pages = extract_pages_from_bytes(data)
-    except PDFExtractionError as exc:
+        chunks = _build_indexed_chunks(pages)
+    except (PDFExtractionError, EmbeddingError) as exc:
         document.status = DocumentStatus.FAILED
         document.error_message = str(exc)
     else:
+        document.chunks.extend(chunks)
         document.status = DocumentStatus.COMPLETED
         document.error_message = None
-        chunk_index = 0
-        for page in pages:
-            if not page.text:
-                continue
-            document.chunks.append(
-                DocumentChunk(
-                    chunk_index=chunk_index,
-                    content=page.text,
-                    page_number=page.page_number,
-                    token_count=len(page.text.split()),
-                )
-            )
-            chunk_index += 1
 
     db.add(document)
     try:
@@ -119,6 +134,44 @@ def create_uploaded_document(
         delete_file(storage_key)
         raise
 
+    db.refresh(document)
+    return document
+
+
+def reindex_user_document(
+    db: Session,
+    user_id: uuid.UUID,
+    document_id: uuid.UUID,
+) -> Document:
+    """Safely re-extract, re-chunk, and re-embed an existing owned document."""
+    document = get_user_document(db, user_id, document_id)
+    file_path = resolve_storage_path(document.storage_key)
+
+    if not file_path.exists():
+        document.status = DocumentStatus.FAILED
+        document.error_message = "Stored PDF file is missing"
+        db.commit()
+        db.refresh(document)
+        return document
+
+    data = file_path.read_bytes()
+    try:
+        pages = extract_pages_from_bytes(data)
+        new_chunks = _build_indexed_chunks(pages)
+    except (PDFExtractionError, EmbeddingError) as exc:
+        document.status = DocumentStatus.FAILED
+        document.error_message = str(exc)
+        db.commit()
+        db.refresh(document)
+        return document
+
+    # Replace existing chunks atomically to avoid duplicates on retry.
+    document.chunks.clear()
+    db.flush()
+    document.chunks.extend(new_chunks)
+    document.status = DocumentStatus.COMPLETED
+    document.error_message = None
+    db.commit()
     db.refresh(document)
     return document
 

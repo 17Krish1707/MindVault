@@ -3,11 +3,15 @@ import { logoutUser, restoreSession, type AuthUser } from './api/auth';
 import { setUnauthorizedHandler } from './api/client';
 import { AuthForm } from './components/AuthForm';
 import { BackendStatus } from './components/BackendStatus';
+import { ChatWorkspace } from './components/ChatWorkspace';
 import { DocumentLibrary } from './components/DocumentLibrary';
+
+type ActiveTab = 'documents' | 'chat';
 
 function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [restoring, setRestoring] = useState(true);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('documents');
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -36,6 +40,7 @@ function App() {
   const handleLogout = async () => {
     await logoutUser();
     setUser(null);
+    setActiveTab('documents');
   };
 
   return (
@@ -82,19 +87,50 @@ function App() {
             Restoring session...
           </div>
         ) : user ? (
-          <DocumentLibrary />
+          <div className="space-y-6">
+            <nav className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
+              <button
+                type="button"
+                onClick={() => setActiveTab('documents')}
+                className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+                  activeTab === 'documents'
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Documents
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('chat')}
+                className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
+                  activeTab === 'chat'
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Research Chat
+              </button>
+            </nav>
+
+            {activeTab === 'documents' ? (
+              <DocumentLibrary />
+            ) : (
+              <ChatWorkspace />
+            )}
+          </div>
         ) : (
           <div className="space-y-8">
             <div className="text-center">
               <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
-                Milestone 1.4 · Authentication &amp; Document Management
+                Milestone 1.5 · Core RAG Pipeline
               </span>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900">
                 Your workspace for grounded document research.
               </h2>
               <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600">
-                Sign in or create an account to upload PDFs and manage your
-                private document library.
+                Sign in or create an account to upload PDFs, start research
+                conversations, and ask cited questions.
               </p>
             </div>
 

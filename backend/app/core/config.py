@@ -53,6 +53,17 @@ class Settings(BaseSettings):
     upload_dir: Path = Field(default=PROJECT_ROOT / "backend" / "storage")
     max_upload_size_mb: int = Field(default=20, ge=1, le=200)
 
+    # RAG, Embeddings & Chunking
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_dimensions: int = Field(default=384, ge=1)
+    chunk_target_tokens: int = Field(default=200, ge=50, le=2000)
+    chunk_overlap_tokens: int = Field(default=30, ge=0, le=500)
+    retrieval_top_k: int = Field(default=5, ge=1, le=20)
+
+    # Gemini Generation (required only when answering questions)
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-2.5-flash"
+
     # CORS
     cors_origins: list[str] = Field(
         default_factory=lambda: list(DEFAULT_CORS_ORIGINS)

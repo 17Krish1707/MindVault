@@ -1,4 +1,4 @@
-"""Tests for PDF upload, extraction, ownership enforcement, and deletion."""
+"""Tests for PDF upload, indexing, extraction, ownership enforcement, and deletion."""
 
 import pymupdf
 import pytest
@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.document import Document, DocumentChunk
+from app.services import document_service
 from app.services.pdf_service import extract_pages_from_bytes
+
+
+def _fake_embed_texts(texts: list[str]) -> list[list[float]]:
+    return [[0.0] * settings.embedding_dimensions for _ in texts]
 
 
 def _make_pdf_bytes(pages: list[str]) -> bytes:
@@ -50,10 +55,13 @@ def test_pdf_extraction_preserves_page_numbers_and_empty_pages() -> None:
 
 
 def test_upload_valid_pdf_creates_document_and_chunks(
-    api_client: TestClient, db_session: Session
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
     headers = _auth_headers(api_client, "owner@example.com")
-    pdf_bytes = _make_pdf_bytes(["Alpha page", "", "Beta page"])
+    pdf_bytes = _make_pdf_bytes(["Alpha page.", "", "Beta page."])
 
     response = api_client.post(
         "/api/documents/upload",
@@ -83,6 +91,35 @@ def test_upload_valid_pdf_creates_document_and_chunks(
     assert len(chunks) == 2
     assert chunks[0].page_number == 1
     assert chunks[1].page_number == 3
+    assert chunks[0].embedding is not None
+    assert len(chunks[0].embedding) == settings.embedding_dimensions
+
+
+def test_reindex_replaces_chunks_without_duplicates(
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
+    headers = _auth_headers(api_client, "reindex@example.com")
+    pdf_bytes = _make_pdf_bytes(["Page one text.", "Page two text."])
+
+    upload_resp = api_client.post(
+        "/api/documents/upload",
+        headers=headers,
+        files={"file": ("reindex.pdf", pdf_bytes, "application/pdf")},
+    )
+    doc_id = upload_resp.json()["id"]
+
+    reindex_resp = api_client.post(
+        f"/api/documents/{doc_id}/reindex",
+        headers=headers,
+    )
+    assert reindex_resp.status_code == 200
+    assert reindex_resp.json()["status"] == "completed"
+
+    chunks = list(db_session.execute(select(DocumentChunk)).scalars().all())
+    assert len(chunks) == 2
 
 
 def test_upload_rejects_invalid_file_type_and_empty_file(
@@ -143,7 +180,11 @@ def test_corrupted_pdf_marks_document_failed(api_client: TestClient) -> None:
     assert body["error_message"] is not None
 
 
-def test_document_listing_and_ownership_enforcement(api_client: TestClient) -> None:
+def test_document_listing_and_ownership_enforcement(
+    api_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
     alice_headers = _auth_headers(api_client, "alice@example.com")
     bob_headers = _auth_headers(api_client, "bob@example.com")
 
@@ -171,8 +212,11 @@ def test_document_listing_and_ownership_enforcement(api_client: TestClient) -> N
 
 
 def test_delete_document_removes_record_chunks_and_file(
-    api_client: TestClient, db_session: Session
+    api_client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(document_service, "embed_texts", _fake_embed_texts)
     headers = _auth_headers(api_client, "deleter@example.com")
     pdf_bytes = _make_pdf_bytes(["To be deleted"])
 

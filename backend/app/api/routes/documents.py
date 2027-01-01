@@ -19,6 +19,7 @@ from app.services.document_service import (
     delete_user_document,
     get_user_document,
     list_user_documents,
+    reindex_user_document,
 )
 
 router = APIRouter(prefix="/api/documents", tags=["Documents"])
@@ -97,6 +98,22 @@ def delete_document(
     """Delete a document, its extracted chunks, and its stored file."""
     try:
         delete_user_document(db, current_user.id, document_id)
+    except DocumentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post("/{document_id}/reindex", response_model=DocumentResponse)
+def reindex_document(
+    document_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Document:
+    """Re-chunk and re-embed an existing owned document safely."""
+    try:
+        return reindex_user_document(db, current_user.id, document_id)
     except DocumentNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

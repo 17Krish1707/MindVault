@@ -55,9 +55,11 @@ def test_user_email_is_unique_and_indexed() -> None:
     assert email_col.index is True
 
 
-def test_document_chunk_constraints_and_no_embedding_column() -> None:
+def test_document_chunk_constraints_and_embedding_column() -> None:
     table = DocumentChunk.__table__
-    assert "embedding" not in table.c
+    assert "embedding" in table.c
+    assert table.c.embedding.nullable is True
+    assert table.c.embedding.type.dim == 384
 
     unique_constraints = [
         constraint
