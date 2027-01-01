@@ -1,9 +1,13 @@
 """Minimal FastAPI entry point for the MindVault API."""
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.db.dependencies import get_db
 
 app = FastAPI(
     title="MindVault API",
@@ -26,4 +30,27 @@ def health_check() -> dict[str, str]:
     return {
         "status": "healthy",
         "service": "MindVault API",
+    }
+
+
+@app.get("/health/db", tags=["Health"])
+def database_health_check(db: Session = Depends(get_db)) -> dict[str, str]:
+    """Check database connectivity with a lightweight query."""
+    try:
+        result = db.execute(text("SELECT 1")).scalar()
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database unavailable",
+        ) from exc
+
+    if result != 1:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database unavailable",
+        )
+
+    return {
+        "status": "healthy",
+        "database": "connected",
     }
