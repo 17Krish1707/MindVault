@@ -8,10 +8,10 @@ import {
 } from 'react';
 import {
   AlertCircle,
-  FileText,
+  BookMarked,
+  FolderOpen,
   LayoutGrid,
   List,
-  MessageSquareText,
   Search,
   Trash2,
   Upload,
@@ -23,7 +23,7 @@ import {
   type DocumentItem,
   type DocumentStatus,
 } from '../../api/documents';
-import { formatDateTime, formatFileSize } from '../../utils/format';
+import { formatDate, formatFileSize } from '../../utils/format';
 import { EmptyState } from '../ui/EmptyState';
 import { StatusBadge } from '../ui/StatusBadge';
 
@@ -37,9 +37,22 @@ interface DocumentLibraryViewProps {
 const FILTERS: Array<{ value: FilterStatus; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'completed', label: 'Indexed' },
-  { value: 'processing', label: 'Processing' },
+  { value: 'processing', label: 'Indexing' },
   { value: 'failed', label: 'Failed' },
 ];
+
+function spineColor(status: DocumentStatus): string {
+  switch (status) {
+    case 'completed':
+      return 'bg-[#1e3f35]';
+    case 'failed':
+      return 'bg-[#9b2c2c]';
+    case 'processing':
+      return 'bg-[#a65e3a]';
+    default:
+      return 'bg-[#9f9686]';
+  }
+}
 
 export function DocumentLibraryView({
   onStartResearchWithDocs,
@@ -67,7 +80,7 @@ export function DocumentLibraryView({
       .catch((err: unknown) => {
         if (active) {
           setError(
-            err instanceof Error ? err.message : 'Unable to load documents.',
+            err instanceof Error ? err.message : 'Unable to load archive.',
           );
         }
       })
@@ -123,7 +136,7 @@ export function DocumentLibraryView({
 
   const handleDelete = async (doc: DocumentItem) => {
     const confirmed = window.confirm(
-      `Delete "${doc.original_filename}"? This removes the document and its extracted chunks.`,
+      `Remove "${doc.original_filename}" from your archive? This deletes the file and all indexed passages.`,
     );
     if (!confirmed) return;
 
@@ -154,7 +167,7 @@ export function DocumentLibraryView({
 
   return (
     <div
-      className="space-y-6"
+      className="space-y-8"
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -162,71 +175,70 @@ export function DocumentLibraryView({
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
     >
-      {/* Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e4e4e0] pb-6">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
-            Corpus Management
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">
-            Document Library
-          </h1>
-          <p className="mt-1.5 text-sm text-zinc-500">
-            Upload, filter, and organize PDFs for grounded multi-document
-            research.
-          </p>
-        </div>
+      {/* Editorial Header */}
+      <header className="border-b border-[#161513] pb-7">
+        <span className="mv-kicker">02 · Document Archive</span>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-5">
+          <div>
+            <h1 className="font-editorial text-4xl font-normal tracking-[-0.025em] text-[#161513]">
+              Your <em className="italic text-[#1e3f35]">volumes</em>
+            </h1>
+            <p className="mt-2 max-w-lg text-sm text-[#5c584f]">
+              Every uploaded PDF is indexed locally for semantic retrieval and
+              page-level citation lookup. Drop a file anywhere to add it.
+            </p>
+          </div>
 
-        <label
-          className={`mv-btn-primary ${uploading ? 'pointer-events-none opacity-60' : ''}`}
-        >
-          <Upload className="h-4 w-4" />
-          <span>{uploading ? 'Uploading & indexing…' : 'Upload PDF'}</span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            disabled={uploading}
-            onChange={handleFileChange}
-            className="hidden"
-          />
-        </label>
+          <label
+            className={`mv-btn-primary ${uploading ? 'pointer-events-none opacity-60' : ''}`}
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>{uploading ? 'Indexing PDF…' : 'Add PDF Volume'}</span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              disabled={uploading}
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          </label>
+        </div>
       </header>
 
-      {/* Drag indicator */}
       {isDragging && (
-        <div className="rounded-xl border-2 border-dashed border-[#3730a3] bg-[#eef2ff] px-6 py-8 text-center text-sm font-medium text-[#3730a3]">
-          Drop your PDF file here to upload and index it
+        <div className="border border-dashed border-[#1e3f35] bg-[#e8efec] px-6 py-8 text-center font-editorial text-lg text-[#1e3f35]">
+          Release to add this PDF to your archive
         </div>
       )}
 
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          className="flex items-start gap-2.5 border-l-2 border-[#9b2c2c] bg-[#f9ecec] px-4 py-3 text-sm text-[#7f1d1d]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Selection action bar */}
+      {/* Selection Bar */}
       {selectedIds.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#c7d2fe] bg-[#eef2ff] px-4 py-3">
-          <span className="text-sm font-medium text-[#1e1b4b]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-[#1e3f35]/30 bg-[#e8efec] px-4 py-3">
+          <span className="font-mono text-xs text-[#152e27]">
             {selectedIds.length}{' '}
-            {selectedIds.length === 1 ? 'document' : 'documents'} selected
+            {selectedIds.length === 1 ? 'VOLUME' : 'VOLUMES'} SELECTED
             {selectedIndexedIds.length < selectedIds.length && (
-              <span className="ml-1.5 text-xs font-normal text-[#3730a3]">
-                (only indexed documents can be queried)
+              <span className="ml-2 font-sans text-[#4a463f]">
+                (only indexed volumes can be queried)
               </span>
             )}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSelectedIds([])}
-              className="rounded-md px-2.5 py-1 text-xs font-medium text-[#3730a3] hover:bg-white/70"
+              className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#4a463f] hover:text-[#161513]"
             >
               Clear
             </button>
@@ -236,79 +248,80 @@ export function DocumentLibraryView({
               onClick={() => onStartResearchWithDocs(selectedIndexedIds)}
               className="mv-btn-primary text-xs"
             >
-              <MessageSquareText className="h-3.5 w-3.5" />
-              <span>Start Research ({selectedIndexedIds.length})</span>
+              <BookMarked className="h-3.5 w-3.5" />
+              <span>Investigate ({selectedIndexedIds.length})</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Toolbar: search, status filters, view mode */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input
-            id="document-search"
-            name="search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search documents by filename…"
-            className="mv-input pl-9"
-            aria-label="Search documents"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="inline-flex rounded-lg border border-[#e4e4e0] bg-white p-0.5"
-            role="group"
-            aria-label="Filter by status"
-          >
-            {FILTERS.map((item) => (
+      {/* Integrated editorial toolbar */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#ddd7ca]">
+        <div className="flex flex-wrap items-center gap-5" role="tablist" aria-label="Filter by status">
+          {FILTERS.map((item) => {
+            const active = filter === item.value;
+            return (
               <button
                 key={item.value}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setFilter(item.value)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                  filter === item.value
-                    ? 'bg-zinc-900 text-white'
-                    : 'text-zinc-600 hover:text-zinc-900'
+                className={`-mb-px border-b-2 pb-2.5 font-mono text-[11px] uppercase tracking-[0.08em] transition ${
+                  active
+                    ? 'border-[#1e3f35] font-medium text-[#161513]'
+                    : 'border-transparent text-[#767066] hover:text-[#161513]'
                 }`}
               >
                 {item.label}
               </button>
-            ))}
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-4 pb-1.5">
+          <div className="relative w-56 sm:w-64">
+            <Search className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#767066]" />
+            <input
+              id="document-search"
+              name="search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter by title…"
+              aria-label="Search documents"
+              className="w-full border-0 bg-transparent py-1 pl-5 text-sm text-[#161513] placeholder:text-[#767066] focus:outline-none"
+            />
           </div>
 
           <div
-            className="inline-flex rounded-lg border border-[#e4e4e0] bg-white p-0.5"
+            className="inline-flex items-center gap-1"
             role="group"
             aria-label="View mode"
           >
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              aria-label="Grid view"
-              className={`rounded-md p-1.5 transition ${
+              aria-label="Folio shelf view"
+              className={`rounded-[2px] p-1.5 transition ${
                 viewMode === 'grid'
-                  ? 'bg-[#f3f3f0] text-zinc-900'
-                  : 'text-zinc-400 hover:text-zinc-700'
+                  ? 'bg-[#1e3f35] text-[#f6f3ec]'
+                  : 'text-[#767066] hover:bg-[#efece3] hover:text-[#161513]'
               }`}
             >
-              <LayoutGrid className="h-4 w-4" />
+              <LayoutGrid className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              aria-label="List view"
-              className={`rounded-md p-1.5 transition ${
+              aria-label="Ledger list view"
+              className={`rounded-[2px] p-1.5 transition ${
                 viewMode === 'list'
-                  ? 'bg-[#f3f3f0] text-zinc-900'
-                  : 'text-zinc-400 hover:text-zinc-700'
+                  ? 'bg-[#1e3f35] text-[#f6f3ec]'
+                  : 'text-[#767066] hover:bg-[#efece3] hover:text-[#161513]'
               }`}
             >
-              <List className="h-4 w-4" />
+              <List className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -316,32 +329,35 @@ export function DocumentLibraryView({
 
       {/* Content */}
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="mv-card h-40 animate-pulse bg-white" />
+            <div
+              key={i}
+              className="h-48 animate-pulse border border-[#ddd7ca] bg-[#efece3]/60"
+            />
           ))}
         </div>
       ) : documents.length === 0 ? (
         <EmptyState
-          icon={FileText}
-          title="Your vault is empty"
-          description="Upload a PDF research paper, specification, or report. MindVault will extract text and index it for semantic retrieval."
+          icon={FolderOpen}
+          title="Empty archive"
+          description="Add your first PDF volume to begin indexing pages and asking cited research questions."
           action={
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="mv-btn-primary"
             >
-              <Upload className="h-4 w-4" />
-              <span>Upload your first PDF</span>
+              <Upload className="h-3.5 w-3.5" />
+              <span>Add first PDF</span>
             </button>
           }
         />
       ) : filteredDocuments.length === 0 ? (
         <EmptyState
           icon={Search}
-          title="No matching documents"
-          description="Try adjusting your search term or status filter."
+          title="No matches"
+          description="No volumes matched your current search term or filter."
           action={
             <button
               type="button"
@@ -351,23 +367,31 @@ export function DocumentLibraryView({
               }}
               className="mv-btn-secondary"
             >
-              Reset filters
+              Reset filter
             </button>
           }
         />
       ) : viewMode === 'grid' ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredDocuments.map((doc) => {
+        /* Archival Folio Covers */
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredDocuments.map((doc, idx) => {
             const isSelected = selectedIds.includes(doc.id);
+            const cleanTitle = doc.original_filename.replace(/\.pdf$/i, '');
             return (
               <article
                 key={doc.id}
-                className={`mv-card flex flex-col p-5 transition ${
+                className={`mv-folio group relative flex min-h-[210px] flex-col p-6 pl-7 transition ${
                   isSelected
-                    ? 'border-[#3730a3] ring-1 ring-[#3730a3]/20'
-                    : 'hover:border-[#d4d4ce]'
+                    ? 'border-[#1e3f35] bg-[#f4f7f5]'
+                    : 'hover:border-[#9f9686]'
                 }`}
               >
+                {/* Book spine rule */}
+                <span
+                  className={`absolute inset-y-0 left-0 w-[4px] ${spineColor(doc.status)}`}
+                  aria-hidden="true"
+                />
+
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <input
@@ -375,121 +399,113 @@ export function DocumentLibraryView({
                       checked={isSelected}
                       onChange={() => toggleSelect(doc)}
                       aria-label={`Select ${doc.original_filename}`}
-                      className="h-4 w-4 rounded border-zinc-300 text-[#3730a3] focus:ring-[#3730a3]"
+                      className="h-3.5 w-3.5 rounded-[2px] border-[#c4bba8] text-[#1e3f35] focus:ring-[#1e3f35]"
                     />
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#e4e4e0] bg-[#f8f8f6] text-[#3730a3]">
-                      <FileText className="h-4 w-4" strokeWidth={1.75} />
-                    </div>
+                    <span className="font-mono text-[10px] tracking-[0.08em] text-[#9f9686]">
+                      VOL. {String(idx + 1).padStart(2, '0')}
+                    </span>
                   </div>
                   <StatusBadge status={doc.status} />
                 </div>
 
                 <h3
-                  className="mt-4 line-clamp-2 text-sm font-semibold text-zinc-900"
+                  className="mt-5 line-clamp-3 font-editorial text-[22px] font-normal leading-[1.2] text-[#161513]"
                   title={doc.original_filename}
                 >
-                  {doc.original_filename}
+                  {cleanTitle}
                 </h3>
 
                 {doc.error_message && (
-                  <p className="mt-2 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
+                  <p className="mt-3 border-l-2 border-[#9b2c2c] bg-[#f9ecec] px-2.5 py-1.5 text-xs text-[#7f1d1d]">
                     {doc.error_message}
                   </p>
                 )}
 
-                <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#ecece7] pt-3 mt-5 text-xs text-zinc-500">
-                  <span className="truncate font-mono text-[11px]">
-                    {formatFileSize(doc.file_size)}
-                  </span>
+                <div className="mt-auto flex items-end justify-between gap-2 border-t border-[#e8e3d6] pt-4">
+                  <div className="font-mono text-[10px] leading-relaxed text-[#767066]">
+                    <div>{formatFileSize(doc.file_size)} · PDF</div>
+                    <div>{formatDate(doc.created_at)}</div>
+                  </div>
+
                   <button
                     type="button"
                     disabled={deletingId === doc.id}
                     onClick={() => void handleDelete(doc)}
                     aria-label={`Delete ${doc.original_filename}`}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-zinc-500 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[#767066] transition hover:text-[#9b2c2c] disabled:opacity-40"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>{deletingId === doc.id ? 'Deleting…' : 'Delete'}</span>
+                    <Trash2 className="h-3 w-3" />
+                    <span>{deletingId === doc.id ? 'Removing…' : 'Remove'}</span>
                   </button>
-                </div>
-                <div className="mt-1 text-[11px] text-zinc-400">
-                  Uploaded {formatDateTime(doc.created_at)}
                 </div>
               </article>
             );
           })}
         </div>
       ) : (
-        <div className="mv-card overflow-x-auto">
-          <table className="min-w-full divide-y divide-[#e4e4e0] text-left text-sm">
-            <thead className="bg-[#f8f8f6]">
-              <tr className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                <th className="w-10 py-3 pl-4 pr-2">
+        /* Editorial Ledger Table */
+        <div className="overflow-x-auto border-t border-[#161513]">
+          <table className="min-w-full divide-y divide-[#ddd7ca] text-left text-sm">
+            <thead>
+              <tr className="mv-kicker">
+                <th className="w-10 py-3 pr-2">
                   <span className="sr-only">Select</span>
                 </th>
-                <th className="py-3 pr-4">Document</th>
+                <th className="py-3 pr-4">Volume Title</th>
                 <th className="px-4 py-3">Size</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Uploaded</th>
-                <th className="py-3 pl-4 pr-4 text-right">Actions</th>
+                <th className="px-4 py-3">Added</th>
+                <th className="py-3 pl-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ecece7]">
+            <tbody className="divide-y divide-[#ddd7ca]">
               {filteredDocuments.map((doc) => {
                 const isSelected = selectedIds.includes(doc.id);
                 return (
                   <tr
                     key={doc.id}
                     className={`transition ${
-                      isSelected ? 'bg-[#eef2ff]/40' : 'hover:bg-[#f8f8f6]/70'
+                      isSelected ? 'bg-[#e8efec]/60' : 'hover:bg-[#efece3]/50'
                     }`}
                   >
-                    <td className="py-3 pl-4 pr-2">
+                    <td className="py-3.5 pr-2">
                       <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => toggleSelect(doc)}
                         aria-label={`Select ${doc.original_filename}`}
-                        className="h-4 w-4 rounded border-zinc-300 text-[#3730a3] focus:ring-[#3730a3]"
+                        className="h-3.5 w-3.5 rounded-[2px] border-[#c4bba8] text-[#1e3f35] focus:ring-[#1e3f35]"
                       />
                     </td>
-                    <td className="py-3 pr-4">
-                      <div className="flex items-center gap-2.5">
-                        <FileText
-                          className="h-4 w-4 shrink-0 text-[#3730a3]"
-                          strokeWidth={1.75}
-                        />
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-zinc-900">
-                            {doc.original_filename}
-                          </div>
-                          {doc.error_message && (
-                            <div className="mt-0.5 text-xs text-rose-600">
-                              {doc.error_message}
-                            </div>
-                          )}
-                        </div>
+                    <td className="py-3.5 pr-4">
+                      <div className="font-editorial text-[17px] text-[#161513]">
+                        {doc.original_filename}
                       </div>
+                      {doc.error_message && (
+                        <div className="mt-0.5 text-xs text-[#9b2c2c]">
+                          {doc.error_message}
+                        </div>
+                      )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-zinc-600">
+                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-[#5c584f]">
                       {formatFileSize(doc.file_size)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="whitespace-nowrap px-4 py-3.5">
                       <StatusBadge status={doc.status} />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-500">
-                      {formatDateTime(doc.created_at)}
+                    <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-[#767066]">
+                      {formatDate(doc.created_at)}
                     </td>
-                    <td className="whitespace-nowrap py-3 pl-4 pr-4 text-right">
+                    <td className="whitespace-nowrap py-3.5 pl-4 text-right">
                       <button
                         type="button"
                         disabled={deletingId === doc.id}
                         onClick={() => void handleDelete(doc)}
-                        className="inline-flex items-center gap-1 rounded-md border border-transparent px-2.5 py-1 text-xs font-medium text-zinc-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                        className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[#767066] transition hover:text-[#9b2c2c] disabled:opacity-40"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3 w-3" />
                         <span>
-                          {deletingId === doc.id ? 'Deleting…' : 'Delete'}
+                          {deletingId === doc.id ? 'Removing…' : 'Remove'}
                         </span>
                       </button>
                     </td>

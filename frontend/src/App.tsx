@@ -89,6 +89,7 @@ function App() {
       activeSection={activeSection}
       onNavigate={navigateTo}
       onLogout={() => void handleLogout()}
+      fullBleed={activeSection === 'research'}
     >
       {activeSection === 'dashboard' && (
         <DashboardView

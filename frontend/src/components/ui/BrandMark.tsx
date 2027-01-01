@@ -1,53 +1,49 @@
 interface BrandMarkProps {
-  compact?: boolean;
+  inverted?: boolean;
 }
 
-export function BrandMark({ compact = false }: BrandMarkProps) {
+export function BrandMark({ inverted = false }: BrandMarkProps) {
   return (
     <div className="flex items-center gap-2.5">
       <div
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#3730a3] text-white shadow-xs"
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border ${
+          inverted
+            ? 'border-[#f6f3ec]/25 bg-[#f6f3ec]/10 text-[#f6f3ec]'
+            : 'border-[#1e3f35] bg-[#1e3f35] text-[#f6f3ec]'
+        }`}
         aria-hidden="true"
       >
+        {/* Minimal vault-arch + folio emblem */}
         <svg
-          width="18"
-          height="18"
+          width="15"
+          height="15"
           viewBox="0 0 24 24"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
           <path
-            d="M4 6.5L12 3L20 6.5L12 10L4 6.5Z"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M4 12L12 15.5L20 12"
+            d="M4 19V11C4 6.58172 7.58172 3 12 3C16.4183 3 20 6.58172 20 11V19"
             stroke="currentColor"
             strokeWidth="1.9"
             strokeLinecap="round"
-            strokeLinejoin="round"
           />
           <path
-            d="M4 17.5L12 21L20 17.5"
+            d="M12 7V19M8 19H16"
             stroke="currentColor"
-            strokeWidth="1.9"
+            strokeWidth="1.7"
             strokeLinecap="round"
-            strokeLinejoin="round"
           />
         </svg>
       </div>
-      {!compact && (
-        <div className="min-w-0">
-          <div className="truncate text-[15px] font-semibold tracking-tight text-zinc-900">
-            MindVault
-          </div>
-          <div className="truncate text-[11px] font-medium text-zinc-500">
-            Research Workspace
-          </div>
-        </div>
-      )}
+      <div className="min-w-0 leading-none">
+        <span
+          className={`font-editorial text-[20px] font-medium tracking-[-0.02em] ${
+            inverted ? 'text-[#f6f3ec]' : 'text-[#161513]'
+          }`}
+        >
+          MindVault
+        </span>
+      </div>
     </div>
   );
 }

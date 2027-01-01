@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { BookOpen, FileSearch, ShieldCheck } from 'lucide-react';
 import { loginUser, registerUser, type AuthUser } from '../../api/auth';
 import { BackendStatus } from '../BackendStatus';
 import { BrandMark } from '../ui/BrandMark';
@@ -10,24 +9,21 @@ interface AuthViewProps {
   onAuthenticated: (user: AuthUser) => void;
 }
 
-const HIGHLIGHTS = [
+const TENETS = [
   {
-    icon: FileSearch,
-    title: 'Multi-document semantic search',
-    description:
-      'Retrieve relevant passages across your entire PDF corpus using pgvector cosine similarity.',
+    index: '01',
+    title: 'Grounded Inquiry',
+    body: 'Questions are answered strictly from passages retrieved inside your uploaded PDFs.',
   },
   {
-    icon: BookOpen,
-    title: 'Verifiable page-level citations',
-    description:
-      'Every generated answer links directly back to the exact source document and page number.',
+    index: '02',
+    title: 'Verifiable Folios',
+    body: 'Every citation links directly to the source volume, page number, and supporting excerpt.',
   },
   {
-    icon: ShieldCheck,
-    title: 'Private, isolated library',
-    description:
-      'Argon2id hashing, short-lived JWTs, rotating HttpOnly refresh cookies, and per-user ownership.',
+    index: '03',
+    title: 'Private Archive',
+    body: 'Argon2id credentials, short-lived JWTs, and rotating HttpOnly refresh sessions.',
   },
 ];
 
@@ -59,70 +55,68 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8f8f6] lg:grid lg:grid-cols-12">
-      {/* Left editorial panel */}
-      <div className="hidden flex-col justify-between border-r border-[#e4e4e0] bg-white p-12 lg:col-span-6 lg:flex">
-        <BrandMark />
+    <div className="min-h-screen bg-[#f6f3ec] lg:grid lg:grid-cols-12">
+      {/* Left monograph panel — deep pine ink */}
+      <div className="hidden flex-col justify-between bg-[#162a24] p-12 text-[#f6f3ec] lg:col-span-6 lg:flex xl:p-16">
+        <BrandMark inverted />
 
         <div className="max-w-lg">
-          <span className="inline-flex items-center rounded-full border border-[#c7d2fe] bg-[#eef2ff] px-3 py-1 text-xs font-medium text-[#3730a3]">
-            AI-Powered Research Workspace
-          </span>
-          <h1 className="mt-5 text-4xl font-semibold leading-tight tracking-tight text-zinc-900">
-            Turn dense PDFs into verifiable knowledge.
+          <div className="font-mono text-[10px] tracking-[0.14em] uppercase text-[#a9bfb5]">
+            Editorial Intelligence
+          </div>
+          <h1 className="mt-5 font-editorial text-[46px] font-normal leading-[1.08] tracking-[-0.025em] text-[#f6f3ec]">
+            Read closely.
+            <br />
+            <em className="italic text-[#d9b399]">Cite every claim.</em>
           </h1>
-          <p className="mt-4 text-base leading-relaxed text-zinc-600">
-            MindVault organizes your research library, retrieves grounded
-            passages across multiple documents, and delivers cited answers you
-            can actually trust.
+          <p className="mt-6 max-w-md text-[15px] leading-relaxed text-[#c6d3cd]">
+            MindVault is a quiet workspace for investigating dense PDFs —
+            connecting structured research notes directly to the original pages
+            that support them.
           </p>
 
-          <ul className="mt-10 space-y-5">
-            {HIGHLIGHTS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <li key={item.title} className="flex items-start gap-3.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#e4e4e0] bg-[#f8f8f6] text-[#3730a3]">
-                    <Icon className="h-4 w-4" strokeWidth={1.85} />
+          <dl className="mt-12 divide-y divide-[#f6f3ec]/15 border-t border-b border-[#f6f3ec]/15">
+            {TENETS.map((item) => (
+              <div key={item.index} className="grid grid-cols-[36px_1fr] gap-3 py-4">
+                <dt className="font-mono text-[11px] text-[#d9b399]">
+                  {item.index}
+                </dt>
+                <dd>
+                  <div className="text-[13px] font-medium text-[#f6f3ec]">
+                    {item.title}
                   </div>
-                  <div>
-                    <h2 className="text-sm font-semibold text-zinc-900">
-                      {item.title}
-                    </h2>
-                    <p className="mt-0.5 text-sm text-zinc-500">
-                      {item.description}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#a9bfb5]">
+                    {item.body}
+                  </p>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
-        <div className="w-fit">
-          <BackendStatus />
-        </div>
+        <BackendStatus inverted />
       </div>
 
-      {/* Right auth panel */}
+      {/* Right form surface — warm archival paper */}
       <div className="flex min-h-screen flex-col items-center justify-center px-6 py-12 lg:col-span-6">
-        <div className="mb-8 flex w-full max-w-md items-center justify-between lg:hidden">
+        <div className="mb-10 flex w-full max-w-sm items-center justify-between lg:hidden">
           <BrandMark />
           <BackendStatus compact />
         </div>
 
-        <div className="mv-card w-full max-w-md p-8">
-          <div className="mb-6 flex rounded-lg border border-[#e4e4e0] bg-[#f3f3f0] p-1">
+        <div className="w-full max-w-sm">
+          {/* Underline tab switch */}
+          <div className="flex gap-6 border-b border-[#ddd7ca]">
             <button
               type="button"
               onClick={() => {
                 setMode('login');
                 setError(null);
               }}
-              className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition ${
+              className={`-mb-px border-b-2 pb-2.5 text-[13px] font-medium transition ${
                 mode === 'login'
-                  ? 'bg-white text-zinc-900 shadow-xs'
-                  : 'text-zinc-500 hover:text-zinc-800'
+                  ? 'border-[#1e3f35] text-[#161513]'
+                  : 'border-transparent text-[#767066] hover:text-[#161513]'
               }`}
             >
               Sign in
@@ -133,34 +127,32 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                 setMode('register');
                 setError(null);
               }}
-              className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition ${
+              className={`-mb-px border-b-2 pb-2.5 text-[13px] font-medium transition ${
                 mode === 'register'
-                  ? 'bg-white text-zinc-900 shadow-xs'
-                  : 'text-zinc-500 hover:text-zinc-800'
+                  ? 'border-[#1e3f35] text-[#161513]'
+                  : 'border-transparent text-[#767066] hover:text-[#161513]'
               }`}
             >
               Create account
             </button>
           </div>
 
-          <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
-            {mode === 'login'
-              ? 'Sign in to MindVault'
-              : 'Create your workspace account'}
+          <h2 className="mt-7 font-editorial text-3xl font-normal tracking-[-0.02em] text-[#161513]">
+            {mode === 'login' ? 'Enter your archive.' : 'Open a new archive.'}
           </h2>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-2 text-sm text-[#5c584f]">
             {mode === 'login'
-              ? 'Enter your credentials to open your research workspace.'
-              : 'Register with your email to start uploading PDFs.'}
+              ? 'Sign in to continue your research sessions.'
+              : 'Create a private workspace with your email address.'}
           </p>
 
-          <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">
+          <form onSubmit={(e) => void handleSubmit(e)} className="mt-7 space-y-5">
             <div>
               <label
                 htmlFor="auth-email"
-                className="block text-sm font-medium text-zinc-700"
+                className="mv-kicker block text-[#4a463f]"
               >
-                Email
+                Email address
               </label>
               <input
                 id="auth-email"
@@ -170,15 +162,15 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="mv-input mt-1.5"
+                placeholder="name@institution.edu"
+                className="mv-input mt-2"
               />
             </div>
 
             <div>
               <label
                 htmlFor="auth-password"
-                className="block text-sm font-medium text-zinc-700"
+                className="mv-kicker block text-[#4a463f]"
               >
                 Password
               </label>
@@ -194,18 +186,16 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={
-                  mode === 'register'
-                    ? 'At least 8 characters'
-                    : 'Enter your password'
+                  mode === 'register' ? 'Minimum 8 characters' : 'Enter password'
                 }
-                className="mv-input mt-1.5"
+                className="mv-input mt-2"
               />
             </div>
 
             {error && (
               <div
                 role="alert"
-                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+                className="border-l-2 border-[#9b2c2c] bg-[#f9ecec] px-3.5 py-2.5 text-sm text-[#7f1d1d]"
               >
                 {error}
               </div>
@@ -218,8 +208,8 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             >
               {submitting
                 ? mode === 'login'
-                  ? 'Signing in…'
-                  : 'Creating account…'
+                  ? 'Entering archive…'
+                  : 'Creating archive…'
                 : mode === 'login'
                   ? 'Sign in'
                   : 'Create account'}

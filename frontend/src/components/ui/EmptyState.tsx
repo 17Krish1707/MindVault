@@ -15,12 +15,14 @@ export function EmptyState({
   action,
 }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#d4d4ce] bg-[#f8f8f6] px-6 py-12 text-center">
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e4e4e0] bg-white text-zinc-500 shadow-xs">
-        <Icon className="h-5 w-5" strokeWidth={1.75} />
+    <div className="flex flex-col items-start border-t border-b border-[#ddd7ca] py-9">
+      <div className="flex items-center gap-2 text-[#767066]">
+        <Icon className="h-4 w-4" strokeWidth={1.6} />
+        <span className="mv-kicker">{title}</span>
       </div>
-      <h3 className="mt-4 text-sm font-semibold text-zinc-900">{title}</h3>
-      <p className="mt-1 max-w-sm text-sm text-zinc-500">{description}</p>
+      <p className="mt-2.5 max-w-md font-editorial text-lg leading-snug text-[#4a463f]">
+        {description}
+      </p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );

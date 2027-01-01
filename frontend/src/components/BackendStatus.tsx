@@ -13,9 +13,13 @@ type ConnectionState =
 
 interface BackendStatusProps {
   compact?: boolean;
+  inverted?: boolean;
 }
 
-export function BackendStatus({ compact = false }: BackendStatusProps) {
+export function BackendStatus({
+  compact = false,
+  inverted = false,
+}: BackendStatusProps) {
   const [state, setState] = useState<ConnectionState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -45,23 +49,27 @@ export function BackendStatus({ compact = false }: BackendStatusProps) {
 
   const dotClass =
     state.status === 'connected'
-      ? 'bg-emerald-500'
+      ? inverted
+        ? 'bg-[#6fbf9a]'
+        : 'bg-[#1e3f35]'
       : state.status === 'error'
-        ? 'bg-rose-500'
-        : 'bg-amber-500 animate-pulse';
+        ? 'bg-[#c55a5a]'
+        : 'bg-[#a65e3a] animate-pulse';
 
   const label =
     state.status === 'connected'
       ? compact
-        ? 'API online'
-        : `${state.data.service}: ${state.data.status}`
+        ? 'System online'
+        : `${state.data.service} · online`
       : state.status === 'error'
-        ? 'API offline'
-        : 'Checking API…';
+        ? 'System offline'
+        : 'Checking…';
 
   return (
     <div
-      className="flex items-center justify-between gap-2 rounded-lg border border-[#e4e4e0] bg-[#f8f8f6] px-2.5 py-1.5"
+      className={`inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.06em] uppercase ${
+        inverted ? 'text-[#f6f3ec]/70' : 'text-[#767066]'
+      }`}
       title={
         state.status === 'error'
           ? `${state.message} (${API_BASE_URL}/health)`
@@ -70,21 +78,21 @@ export function BackendStatus({ compact = false }: BackendStatusProps) {
       role="status"
       aria-live="polite"
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
-        <span className="truncate text-[11px] font-medium text-zinc-600">
-          {label}
-        </span>
-      </div>
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
+      <span className="truncate">{label}</span>
       <button
         type="button"
         onClick={handleRetry}
         disabled={state.status === 'loading'}
         aria-label="Check API status"
-        className="rounded p-0.5 text-zinc-400 transition hover:bg-zinc-200/70 hover:text-zinc-700 disabled:opacity-40"
+        className={`rounded p-0.5 transition disabled:opacity-40 ${
+          inverted
+            ? 'text-[#f6f3ec]/50 hover:text-[#f6f3ec]'
+            : 'text-[#767066] hover:text-[#161513]'
+        }`}
       >
         <RefreshCw
-          className={`h-3 w-3 ${state.status === 'loading' ? 'animate-spin' : ''}`}
+          className={`h-2.5 w-2.5 ${state.status === 'loading' ? 'animate-spin' : ''}`}
         />
       </button>
     </div>

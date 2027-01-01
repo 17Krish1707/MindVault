@@ -1,32 +1,28 @@
 @import "tailwindcss";
 
 @theme {
-  /* Editorial Neutral Palette */
-  --color-canvas: #f8f8f6;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f3f3f0;
-  --color-surface-muted: #ecece7;
+  /* Archival Paper & Ink Palette — Editorial Intelligence */
+  --color-paper: #f6f3ec;
+  --color-vellum: #efece3;
+  --color-folio: #fffdf8;
+  --color-ink: #161513;
+  --color-ink-2: #4a463f;
+  --color-ink-muted: #767066;
+  --color-rule: #ddd7ca;
+  --color-rule-strong: #c4bba8;
 
-  /* Ink & Borders */
-  --color-ink: #18181b;
-  --color-ink-secondary: #52525b;
-  --color-ink-muted: #71717a;
-  --color-line: #e4e4e0;
-  --color-line-strong: #d4d4ce;
+  /* Botanical Pine (primary) & Terracotta Bookmark (citation accent) */
+  --color-pine: #1e3f35;
+  --color-pine-hover: #152e27;
+  --color-pine-deep: #162a24;
+  --color-pine-wash: #e8efec;
+  --color-bookmark: #a65e3a;
+  --color-bookmark-wash: #f8ede6;
 
-  /* Primary Brand Accent — Deep Academic Indigo */
-  --color-accent: #3730a3;
-  --color-accent-hover: #312e81;
-  --color-accent-soft: #eef2ff;
-  --color-accent-border: #c7d2fe;
-
-  /* Typography */
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  /* Subtle Editorial Shadows */
-  --shadow-card: 0 1px 2px 0 rgba(24, 24, 27, 0.04), 0 1px 3px 0 rgba(24, 24, 27, 0.03);
-  --shadow-elevated: 0 4px 12px -2px rgba(24, 24, 27, 0.06), 0 2px 4px -2px rgba(24, 24, 27, 0.04);
+  /* Typography System */
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
@@ -38,59 +34,54 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: var(--color-canvas);
+    background-color: var(--color-paper);
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
+  h1,
+  h2,
+  .font-editorial {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+  }
+
   ::selection {
-    background-color: #e0e7ff;
-    color: #1e1b4b;
+    background-color: #f3dfd2;
+    color: #161513;
   }
 }
 
-/* Reusable semantic design primitives */
 @layer components {
-  .mv-card {
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: 0.75rem;
-    box-shadow: var(--shadow-card);
-  }
-
-  .mv-card-subtle {
-    background-color: var(--color-surface-subtle);
-    border: 1px solid var(--color-line);
-    border-radius: 0.75rem;
-  }
-
+  /* Crisp architectural buttons — subtle 3px radius, restrained elevation */
   .mv-btn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    border-radius: 0.5rem;
-    background-color: var(--color-accent);
-    color: #ffffff;
-    font-size: 0.875rem;
+    gap: 0.45rem;
+    border-radius: 3px;
+    background-color: var(--color-pine);
+    color: #f8f5ee;
+    font-size: 0.8125rem;
     font-weight: 500;
-    padding: 0.5rem 0.9rem;
-    transition: background-color 140ms ease, opacity 140ms ease;
+    letter-spacing: 0.01em;
+    padding: 0.52rem 1rem;
+    transition: background-color 150ms ease, opacity 150ms ease;
     cursor: pointer;
   }
 
   .mv-btn-primary:hover:not(:disabled) {
-    background-color: var(--color-accent-hover);
+    background-color: var(--color-pine-hover);
   }
 
   .mv-btn-primary:focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-pine);
     outline-offset: 2px;
   }
 
   .mv-btn-primary:disabled {
-    opacity: 0.55;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
@@ -98,42 +89,44 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    border-radius: 0.5rem;
-    background-color: var(--color-surface);
-    border: 1px solid var(--color-line-strong);
+    gap: 0.45rem;
+    border-radius: 3px;
+    background-color: transparent;
+    border: 1px solid var(--color-rule-strong);
     color: var(--color-ink);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 500;
-    padding: 0.5rem 0.9rem;
-    transition: background-color 140ms ease, border-color 140ms ease;
+    letter-spacing: 0.01em;
+    padding: 0.52rem 0.95rem;
+    transition: background-color 150ms ease, border-color 150ms ease;
     cursor: pointer;
   }
 
   .mv-btn-secondary:hover:not(:disabled) {
-    background-color: var(--color-surface-subtle);
+    background-color: var(--color-vellum);
+    border-color: var(--color-ink-muted);
   }
 
   .mv-btn-secondary:focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-pine);
     outline-offset: 2px;
   }
 
   .mv-btn-secondary:disabled {
-    opacity: 0.55;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
   .mv-input {
     display: block;
     width: 100%;
-    border-radius: 0.5rem;
-    border: 1px solid var(--color-line-strong);
-    background-color: var(--color-surface);
+    border-radius: 3px;
+    border: 1px solid var(--color-rule-strong);
+    background-color: var(--color-folio);
     padding: 0.55rem 0.75rem;
     font-size: 0.875rem;
     color: var(--color-ink);
-    transition: border-color 140ms ease, box-shadow 140ms ease;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
   }
 
   .mv-input::placeholder {
@@ -142,15 +135,30 @@
 
   .mv-input:focus {
     outline: none;
-    border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgba(55, 48, 163, 0.12);
+    border-color: var(--color-pine);
+    box-shadow: 0 0 0 2px rgba(30, 63, 53, 0.14);
+  }
+
+  .mv-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+  }
+
+  .mv-folio {
+    background-color: var(--color-folio);
+    border: 1px solid var(--color-rule);
+    border-radius: 2px;
   }
 }
 
-/* Subtle custom scrollbars for split research panes */
+/* Subtle editorial scrollbars */
 .mv-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 .mv-scroll::-webkit-scrollbar-track {
@@ -158,22 +166,21 @@
 }
 
 .mv-scroll::-webkit-scrollbar-thumb {
-  background: #d4d4ce;
+  background: #cdc5b5;
   border-radius: 999px;
 }
 
 .mv-scroll::-webkit-scrollbar-thumb:hover {
-  background: #a1a1aa;
+  background: #9f9686;
 }
 
-/* Deterministic responsive grid for Research Studio:
- * mobile/tablet (< 1024px): 1 column (Source Explorer via slide-over drawer)
- * laptop (1024-1399px): 2 columns (Threads + spacious Workspace; Source Explorer via drawer)
- * wide desktop (1400px+): 3 columns side by side with inline PDF Source Explorer
+/* Deterministic responsive grid for Research Desk:
+ * mobile/tablet (< 1024px): 1 column (Evidence Desk via slide-over drawer)
+ * laptop (1024-1399px): 2 columns (Index Rail + Reading Sheet; Evidence Desk via drawer)
+ * wide desktop (1400px+): 3 columns separated by hairline rules
  */
 .mv-studio-grid {
   display: grid;
-  gap: 1.25rem;
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -187,7 +194,7 @@
 
 @media (min-width: 1024px) {
   .mv-studio-grid {
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: 230px minmax(0, 1fr);
   }
 }
 
@@ -207,15 +214,15 @@
 
 /* Citation text-layer highlighting inside react-pdf */
 .mv-citation-highlight {
-  background-color: rgba(254, 240, 138, 0.72) !important;
-  border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(202, 138, 4, 0.35);
+  background-color: rgba(240, 198, 152, 0.72) !important;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px rgba(166, 94, 58, 0.4);
 }
 
 .mv-pdf-page .react-pdf__Page__canvas {
   margin: 0 auto;
-  border-radius: 0.375rem;
-  box-shadow: 0 1px 4px rgba(24, 24, 27, 0.12);
+  border: 1px solid #d5cebf;
+  box-shadow: 0 2px 10px rgba(22, 21, 19, 0.08);
 }
 
 .mv-pdf-page .react-pdf__Page__textContent {
