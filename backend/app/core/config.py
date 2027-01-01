@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -39,10 +40,28 @@ class Settings(BaseSettings):
     redis_host: str = "localhost"
     redis_port: int = Field(default=6379, ge=1, le=65535)
 
+    # Authentication
+    jwt_secret_key: SecretStr = Field(min_length=32)
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = Field(default=15, ge=1, le=1440)
+    refresh_token_expire_days: int = Field(default=7, ge=1, le=90)
+    refresh_cookie_name: str = "mindvault_refresh_token"
+    refresh_cookie_secure: bool = False
+    refresh_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+
+    # Storage & Uploads
+    upload_dir: Path = Field(default=PROJECT_ROOT / "backend" / "storage")
+    max_upload_size_mb: int = Field(default=20, ge=1, le=200)
+
     # CORS
     cors_origins: list[str] = Field(
         default_factory=lambda: list(DEFAULT_CORS_ORIGINS)
     )
+
+    @property
+    def max_upload_size_bytes(self) -> int:
+        """Maximum allowed upload size in bytes."""
+        return self.max_upload_size_mb * 1024 * 1024
 
 
 @lru_cache

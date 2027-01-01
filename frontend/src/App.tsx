@@ -1,28 +1,43 @@
+import { useEffect, useState } from 'react';
+import { logoutUser, restoreSession, type AuthUser } from './api/auth';
+import { setUnauthorizedHandler } from './api/client';
+import { AuthForm } from './components/AuthForm';
 import { BackendStatus } from './components/BackendStatus';
-import { API_BASE_URL } from './api/health';
-
-const plannedCapabilities = [
-  {
-    title: 'Document Ingestion',
-    description:
-      'Upload research papers, technical manuals, and PDFs for asynchronous parsing and chunking.',
-    stage: 'Planned',
-  },
-  {
-    title: 'Hybrid Search & Reranking',
-    description:
-      'Combine semantic vector embeddings with keyword search and cross-encoder reranking.',
-    stage: 'Planned',
-  },
-  {
-    title: 'Cited Q&A & PDF Highlighting',
-    description:
-      'Ask grounded questions across your library with verifiable inline citations and page highlights.',
-    stage: 'Planned',
-  },
-];
+import { DocumentLibrary } from './components/DocumentLibrary';
 
 function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [restoring, setRestoring] = useState(true);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+    });
+
+    let active = true;
+    restoreSession()
+      .then((restoredUser) => {
+        if (active) {
+          setUser(restoredUser);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setRestoring(false);
+        }
+      });
+
+    return () => {
+      active = false;
+      setUnauthorizedHandler(null);
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    await logoutUser();
+    setUser(null);
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
@@ -41,71 +56,51 @@ function App() {
             </div>
           </div>
 
-          <BackendStatus />
+          <div className="flex flex-wrap items-center gap-3">
+            <BackendStatus />
+            {user && (
+              <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
+                <span className="text-xs font-medium text-slate-700">
+                  {user.email}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
+                >
+                  Log out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-12">
-        <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
-            Milestone 1.1 · Application Foundation
-          </span>
-
-          <h2 className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-slate-900">
-            Your workspace for grounded document research.
-          </h2>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-600">
-            MindVault is initialized and ready for incremental development. The
-            frontend shell is connected to the FastAPI health endpoint at{' '}
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-sm text-slate-800">
-              {API_BASE_URL}/health
-            </code>
-            .
-          </p>
-
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            {plannedCapabilities.map((item) => (
-              <div
-                key={item.title}
-                className="rounded-xl border border-slate-200 bg-slate-50/70 p-5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    {item.title}
-                  </h3>
-                  <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                    {item.stage}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                  {item.description}
-                </p>
-              </div>
-            ))}
+      <main className="mx-auto max-w-6xl px-6 py-10">
+        {restoring ? (
+          <div className="py-16 text-center text-sm text-slate-500">
+            Restoring session...
           </div>
-        </section>
+        ) : user ? (
+          <DocumentLibrary />
+        ) : (
+          <div className="space-y-8">
+            <div className="text-center">
+              <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
+                Milestone 1.4 · Authentication &amp; Document Management
+              </span>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900">
+                Your workspace for grounded document research.
+              </h2>
+              <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600">
+                Sign in or create an account to upload PDFs and manage your
+                private document library.
+              </p>
+            </div>
 
-        <section className="mt-6 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-6">
-            <h3 className="text-sm font-semibold text-slate-900">
-              Documents Library
-            </h3>
-            <p className="mt-2 text-sm text-slate-500">
-              No documents uploaded yet. Upload and indexing workflows will be
-              added in upcoming milestones.
-            </p>
+            <AuthForm onAuthenticated={setUser} />
           </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-6">
-            <h3 className="text-sm font-semibold text-slate-900">
-              Research Assistant
-            </h3>
-            <p className="mt-2 text-sm text-slate-500">
-              RAG-based question answering with source citations will appear here
-              once the retrieval pipeline is in place.
-            </p>
-          </div>
-        </section>
+        )}
       </main>
     </div>
   );

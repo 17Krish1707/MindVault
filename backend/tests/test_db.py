@@ -23,6 +23,7 @@ def _make_settings(password: str = "test_only_placeholder") -> Settings:
         postgres_port=5433,
         redis_host="redis.local",
         redis_port=6380,
+        jwt_secret_key=SecretStr("test-only-jwt-secret-key-at-least-32-bytes"),
     )
 
 

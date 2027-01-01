@@ -25,6 +25,7 @@ def test_expected_tables_are_registered_on_metadata() -> None:
         "conversations",
         "messages",
         "conversation_documents",
+        "refresh_sessions",
     }
     assert expected_tables.issubset(set(Base.metadata.tables.keys()))
 

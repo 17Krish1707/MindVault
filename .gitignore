@@ -65,6 +65,8 @@ pytestdebug.log
 docker-compose.override.yml
 *.sqlite3
 *.db
+backend/storage/
+storage/
 
 # IDE & Editor Files
 .vscode/
