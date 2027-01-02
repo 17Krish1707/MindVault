@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     chunk_target_tokens: int = Field(default=200, ge=50, le=2000)
     chunk_overlap_tokens: int = Field(default=30, ge=0, le=500)
     retrieval_top_k: int = Field(default=5, ge=1, le=20)
+    retrieval_candidate_multiplier: int = Field(default=3, ge=1, le=10)
+    retrieval_min_candidates: int = Field(default=20, ge=1, le=100)
+    rrf_k: int = Field(default=60, ge=1, le=1000)
 
     # Gemini Generation (required only when answering questions)
     gemini_api_key: SecretStr | None = None

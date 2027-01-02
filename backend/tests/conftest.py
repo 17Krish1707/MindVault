@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, String, create_engine, event
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy import JSON, Computed, String, Text, create_engine, event
+from sqlalchemy.dialects.postgresql import TSVECTOR, UUID as PG_UUID
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -28,6 +28,17 @@ def _compile_pg_uuid_sqlite(type_, compiler, **kw):  # type: ignore[no-untyped-d
 @compiles(Vector, "sqlite")
 def _compile_vector_sqlite(type_, compiler, **kw):  # type: ignore[no-untyped-def]
     return compiler.visit_JSON(JSON(), **kw)
+
+
+@compiles(TSVECTOR, "sqlite")
+def _compile_tsvector_sqlite(type_, compiler, **kw):  # type: ignore[no-untyped-def]
+    return compiler.visit_TEXT(Text(), **kw)
+
+
+@compiles(Computed, "sqlite")
+def _compile_computed_sqlite(element, compiler, **kw):  # type: ignore[no-untyped-def]
+    # PostgreSQL-only full-text expression (to_tsvector) is omitted on SQLite unit tests.
+    return ""
 
 
 def _bind_sqlite_uuid_adapter() -> None:
