@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -251,8 +252,11 @@ def _judge_with_gemini(
         f"ANSWER:\n{answer}\n\n"
         f"CONFLICT_EXPECTED: {requires_conflict_ack}\n"
     )
-    client = genai.Client(api_key=settings.gemini_api_key.get_secret_value().strip())
-    resp = client.models.generate_content(model=settings.gemini_model, contents=judge_prompt)
+    try:
+        client = genai.Client(api_key=settings.gemini_api_key.get_secret_value().strip())
+        resp = client.models.generate_content(model=settings.gemini_model, contents=judge_prompt)
+    except Exception as exc:
+        return {"error": f"Judge call failed: {type(exc).__name__}"}
     raw = (getattr(resp, "text", None) or "").strip()
     if raw.startswith("```"):
         raw = raw.strip("`").removeprefix("json").strip()
@@ -271,6 +275,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate MindVault RAG pipeline.")
     parser.add_argument("--with-gemini", action="store_true", help="Call real Gemini for answer generation.")
     parser.add_argument("--with-judge", action="store_true", help="Run optional LLM-as-judge (requires --with-gemini).")
+    parser.add_argument("--delay-seconds", type=float, default=0.0, help="Delay between Gemini API calls (e.g., 4.5 for Free Tier 15 RPM).")
     parser.add_argument("--top-k", type=int, default=5, help="Top-K chunks to retrieve per question.")
     args = parser.parse_args()
 
@@ -395,11 +400,15 @@ def main() -> None:
                 answer_text = INSUFFICIENT_CONTEXT_ANSWER
             elif run_gemini:
                 try:
+                    if args.delay_seconds > 0:
+                        time.sleep(args.delay_seconds)
                     answer_text = generate_answer(q.question, chunks)
                     if q.expected_facts:
                         a_hits = sum(1 for f in q.expected_facts if f.lower() in answer_text.lower())
                         answer_fact_cov = a_hits / len(q.expected_facts)
                     if run_judge:
+                        if args.delay_seconds > 0:
+                            time.sleep(args.delay_seconds)
                         judge_result = _judge_with_gemini(
                             q.question, chunks, answer_text, requires_conflict_ack=q.requires_conflict_ack
                         )
