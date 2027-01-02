@@ -67,6 +67,7 @@ docker-compose.override.yml
 *.db
 backend/storage/
 storage/
+backend/eval_outputs/
 
 # IDE & Editor Files
 .vscode/

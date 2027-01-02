@@ -19,18 +19,33 @@ class InvalidDocumentSelectionError(Exception):
     """Raised when selected document IDs are empty, missing, or unowned."""
 
 
-def _build_citations(chunks: list[RetrievedChunk]) -> list[dict[str, object]]:
-    """Construct verified citation dictionaries solely from retrieved chunks."""
-    return [
-        {
-            "document_id": str(chunk.document_id),
-            "original_filename": chunk.original_filename,
-            "page_number": chunk.page_number,
-            "chunk_id": str(chunk.chunk_id),
-            "excerpt": chunk.content,
-        }
-        for chunk in chunks
-    ]
+def _build_citations(
+    chunks: list[RetrievedChunk],
+    allowed_document_ids: set[uuid.UUID] | None = None,
+) -> list[dict[str, object]]:
+    """Construct verified citation dictionaries solely from retrieved chunks.
+
+    Deduplicates by ``chunk_id`` and enforces membership in ``allowed_document_ids``
+    when provided so citations can never reference unowned or unselected documents.
+    """
+    seen_chunk_ids: set[uuid.UUID] = set()
+    citations: list[dict[str, object]] = []
+    for chunk in chunks:
+        if allowed_document_ids is not None and chunk.document_id not in allowed_document_ids:
+            continue
+        if chunk.chunk_id in seen_chunk_ids:
+            continue
+        seen_chunk_ids.add(chunk.chunk_id)
+        citations.append(
+            {
+                "document_id": str(chunk.document_id),
+                "original_filename": chunk.original_filename,
+                "page_number": chunk.page_number,
+                "chunk_id": str(chunk.chunk_id),
+                "excerpt": chunk.content,
+            }
+        )
+    return citations
 
 
 def create_conversation(
@@ -126,7 +141,7 @@ def ask_conversation_question(
 
     # Generate BEFORE committing any message rows so LLM failures leave no partial state.
     answer_text = generate_answer(clean_question, chunks)
-    citations = _build_citations(chunks)
+    citations = _build_citations(chunks, allowed_document_ids=set(selected_doc_ids))
 
     user_message = Message(
         conversation_id=conversation.id,
