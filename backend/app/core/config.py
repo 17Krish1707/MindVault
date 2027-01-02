@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     retrieval_candidate_multiplier: int = Field(default=3, ge=1, le=10)
     retrieval_min_candidates: int = Field(default=20, ge=1, le=100)
     rrf_k: int = Field(default=60, ge=1, le=1000)
+    retrieval_max_vector_distance: float = Field(default=0.72, ge=0.0, le=2.0)
+    retrieval_enable_relevance_filter: bool = True
 
     # Gemini Generation (required only when answering questions)
     gemini_api_key: SecretStr | None = None
